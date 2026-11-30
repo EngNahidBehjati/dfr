@@ -263,3 +263,16 @@ package-lock.json
 Mohaymen.Web.Base/Mohaymen.Web.Base/ExportFiles*
 /IntelligencePortal.Web.Plugin/IntelligencePortal.Web.Plugin/Controllers
 /.env
+
+
+
+# DataFlowRunner build artifacts
+_Output/
+
+# Local NuGet package cache
+.nuget-cache/
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
