@@ -1,6 +1,9 @@
-﻿using DataFlowRunner.Common.Authentication.Models;
+﻿using Microsoft.Extensions.Configuration;
 using DataFlowRunner.Common.DataFlowBuilderConfiguration.Options;
 using DataFlowRunner.DataFlowAuthorization.Abstractions;
+using DataFlowRunner.Common.Authentication.Abstractions;
+using DataFlowRunner.Common.Authentication.Models;
+using DataFlowRunner.Integration.Tests.Common.Constants;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -15,21 +18,27 @@ namespace DataFlowRunner.Integration.Tests.Common;
 internal static class WebApplicationFactoryCreator
 {
 	public static WebApplicationFactory<Program> Create(
-		string? dataFlowBuilderAddress = null,
-		string? amAddress = null,
-		bool skipDataFlowAuthorization = true)
-	{
-		return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-		{
-			builder.UseSetting("OpenTelemetry:Enabled", "false");
-			ConfigureServices(builder, dataFlowBuilderAddress, amAddress);
-			ConfigureLogging(builder);
-			if (skipDataFlowAuthorization)
-			{
-				SkipDataFlowExecutionAuthorization(builder);
-			}
-		});
-	}
+    string? dataFlowBuilderAddress = null,
+    string? amAddress = null,
+    bool skipDataFlowAuthorization = true)
+{
+    return new WebApplicationFactory<Program>()
+        .WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("OpenTelemetry:Enabled", "false");
+
+            ConfigureAccessManagement(builder, amAddress);
+
+            ConfigureServices(builder, dataFlowBuilderAddress);
+
+            ConfigureLogging(builder);
+
+            if (skipDataFlowAuthorization)
+            {
+                SkipDataFlowExecutionAuthorization(builder);
+            }
+        });
+}
 
 	private static void SkipDataFlowExecutionAuthorization(IWebHostBuilder builder)
 	{
@@ -40,18 +49,43 @@ internal static class WebApplicationFactoryCreator
 		});
 	}
 
-	private static void ConfigureServices(IWebHostBuilder builder, string? dataFlowBuilderAddress, string? amAddress)
-	{
-		builder.ConfigureTestServices(services =>
-		{
-			ConfigureDataFlowBuilder(services, dataFlowBuilderAddress);
-			ConfigureAmConfig(services, amAddress);
+	private static void ConfigureAuthenticatedUser(
+    IServiceCollection services)
+{
+    services.RemoveAll<IAuthenticatedUserProvider>();
 
-			services.RemoveAll<IWolverineExtension>();
-			services.AddSingleton<IWolverineExtension, TestsWolverineExtension>();
-		});
+    IAuthenticatedUserProvider authenticatedUserProvider =
+        Substitute.For<IAuthenticatedUserProvider>();
+
+    authenticatedUserProvider
+        .GetCurrentUserId(Arg.Any<CancellationToken>())
+        .Returns(Task.FromResult(
+            new UserId(
+                Guid.Parse(
+                    AccessManagementTestConstants.TestRoleId))));
+
+    services.AddSingleton<IAuthenticatedUserProvider>(
+        authenticatedUserProvider);
+}
+	
+	private static void ConfigureServices(
+    IWebHostBuilder builder,
+    string? dataFlowBuilderAddress)
+{
+    builder.ConfigureTestServices(services =>
+    {
+        ConfigureDataFlowBuilder(
+            services, dataFlowBuilderAddress);
+
+        ConfigureAuthenticatedUser(services);
+
+        services.RemoveAll<IWolverineExtension>();
+
+        services.AddSingleton<
+            IWolverineExtension,
+            TestsWolverineExtension>();
+    });
 	}
-
 	private static void ConfigureDataFlowBuilder(IServiceCollection services, string? dataFlowBuilderAddress)
 	{
 		if (dataFlowBuilderAddress is null) return;
@@ -62,17 +96,26 @@ internal static class WebApplicationFactoryCreator
 		});
 	}
 
-	private static void ConfigureAmConfig(IServiceCollection services, string? amAddress)
+	private static void ConfigureAccessManagement(
+    IWebHostBuilder builder,
+    string? amAddress)
 	{
-		if (amAddress is null) return;
+    builder.ConfigureAppConfiguration((_, configuration) =>
+    {
+        configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["AppSettings:AccessManagement:BaseUrl"] =
+                    amAddress ?? "http://127.0.0.1:1",
 
-		services.Configure<AmConfig>(options =>
-		{
-			options.BaseUrl = new Uri(amAddress);
-			options.EngineVersion = "test";
-		});
-	}
+                ["AppSettings:AccessManagement:EngineVersion"] =
+                    "test",
 
+                ["AppSettings:AccessManagement:DiaTargetSystemId"] =
+                    "11111111-1111-4111-8111-111111111111"
+            });
+    });
+}
 	private static void ConfigureLogging(IWebHostBuilder builder)
 	{
 		builder.ConfigureLogging(logging =>
