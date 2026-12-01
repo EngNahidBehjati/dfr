@@ -96,6 +96,35 @@ public sealed class TopologyApiTests
             "PIPELINE_EXECUTOR",
             topology.GetProperty("executionSettings")
                 .GetProperty("type").GetString());
+        Assert.Equal(10L, source.GetProperty("version").GetInt64());
+
+        Assert.Equal(20L, destination.GetProperty("version").GetInt64());
+
+        Assert.Equal("Default", source.GetProperty("type").GetString());
+
+        Assert.Equal("Default", destination.GetProperty("type").GetString());
+
+        Assert.NotEqual(
+            source.GetProperty("id").GetGuid(),
+            destination.GetProperty("id").GetGuid());
+
+        Assert.NotEqual(
+            sourcePort.GetProperty("id").GetGuid(),
+            destinationPort.GetProperty("id").GetGuid());
+
+        Assert.NotEqual(
+            Guid.Empty,
+            link.GetProperty("id").GetGuid());
+
+        Assert.Equal(
+            Guid.Parse("50000000-0000-4000-8000-000000000001"),
+            topology.GetProperty("dataDestination")
+                .GetProperty("processorId").GetGuid());
+
+        Assert.Equal(
+            JsonValueKind.Null,
+            topology.GetProperty("executionSettings")
+                .GetProperty("executorId").ValueKind);
     }
 
     [Fact]
@@ -111,13 +140,43 @@ public sealed class TopologyApiTests
             response.StatusCode);
     }
 
-    [Fact]
-    public async Task GetTopology_ShouldReturnNotFound_WhenVersionIsUnknown()
+    [Theory]
+    [InlineData("999")]
+    [InlineData("0")]
+    [InlineData("-1")]
+    public async Task GetTopology_ShouldReturnNotFound_WhenVersionIsUnknown(
+        string version)
     {
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(
-            TopologyUrl + "?version=999");
+            $"{TopologyUrl}?version={version}");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetTopology_ShouldReturnBadRequest_WhenVersionIsNotNumeric()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            TopologyUrl + "?version=invalid");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetTopology_ShouldReturnNotFound_WhenPipelineIdIsInvalid()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            "/api/v2/pipelines/invalid-guid/topology");
 
         Assert.Equal(
             HttpStatusCode.NotFound,

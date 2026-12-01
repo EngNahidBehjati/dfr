@@ -1,4 +1,7 @@
 using DataFlowBuilder.Mock.Contracts;
+using System.Globalization;
+using System.Text.Json;
+
 
 namespace DataFlowBuilder.Mock.Fixtures;
 
@@ -66,4 +69,34 @@ internal static class SamplePipeline
                     new ExecutionSettingsDto(
                         "PIPELINE_EXECUTOR",
                         null)));
+
+	    private static readonly JsonElement EmptyConfig =
+        JsonSerializer.SerializeToElement(
+            new Dictionary<string, object>());
+
+    private static readonly JsonElement SourceNodeConfig =
+        JsonSerializer.Deserialize<JsonElement>(
+            """
+            {
+              "$type": "MicroService.DIP.ScenarioDesignerContract.DataContracts.PluginCommand, ETLEngineContract",
+              "PluginTitle": "اجرای کد دستوری SQL",
+              "PluginLabel": "اجرای کد دستوری SQL",
+              "PluginId": "20e64905-49e1-11f0-b432-08002744de90",
+              "Content": {
+                "variable": "4"
+              }
+            }
+            """);
+
+    internal static IReadOnlyDictionary<Guid, NodeConfigResponse>
+        NodeConfigs { get; } =
+            Response.Topology.Plugins.ToDictionary(
+                node => node.Id,
+                node => new NodeConfigResponse(
+                    node.Id,
+                    node.Version.ToString(
+                        CultureInfo.InvariantCulture),
+                    node.Id == SourceNodeId
+                        ? SourceNodeConfig
+                        : EmptyConfig));
 }
