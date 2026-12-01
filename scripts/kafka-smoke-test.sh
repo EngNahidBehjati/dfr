@@ -4,6 +4,13 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+if ! docker info > /dev/null 2>&1; then
+    printf 'Error: Docker daemon is unavailable or inaccessible.\n' >&2
+    printf 'Verify that Docker is running and your user has access.\n' >&2
+
+    exit 1
+fi
+
 topic="dfr-smoke-$(date +%s)-$$-${RANDOM}"
 expected_message="message-${topic}"
 
