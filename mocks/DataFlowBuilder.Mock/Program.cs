@@ -6,7 +6,19 @@ public sealed class Program
 {
     public static void Main(string[] args)
     {
-        var builder = WebApplication.CreateBuilder(args);
+        var app = BuildApplication(
+            new WebApplicationOptions
+            {
+                Args = args
+            });
+
+        app.Run();
+    }
+
+    public static WebApplication BuildApplication(
+        WebApplicationOptions options)
+    {
+        var builder = WebApplication.CreateBuilder(options);
 
         var app = builder.Build();
 
@@ -22,6 +34,6 @@ public sealed class Program
             "/api/v1/pipelines/{pipelineId:guid}/simple-variables",
             BuilderEndpoints.GetDynamicParameters);
 
-        app.Run();
+        return app;
     }
 }

@@ -8,8 +8,11 @@
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
     </PropertyGroup>
-
     <ItemGroup>
-        <ProjectReference Include="..\DataFlowRunner\DataFlowRunner.csproj"/>
+        <ProjectReference
+             Include="../DataFlowRunner/DataFlowRunner.csproj" />
+
+        <ProjectReference
+             Include="../../mocks/DataFlowBuilder.Mock/DataFlowBuilder.Mock.csproj" />
     </ItemGroup>
 </Project>

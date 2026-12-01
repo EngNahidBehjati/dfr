@@ -54,3 +54,12 @@ dotnet test
 3. Add or update tests where behaviour changes; run `dotnet test` before submitting a pull request.
 4. Run `dotnet foramt` before submitting a pull request.
 5. Open a PR with a concise description of the change and any follow-up ideas.
+
+
+## Mock Services
+
+The standalone DataFlowBuilder mock is available under
+[mocks/DataFlowBuilder.Mock](mocks/DataFlowBuilder.Mock/README.md).
+
+It provides deterministic topology, node configuration and
+dynamic parameter responses for local development and testing.
