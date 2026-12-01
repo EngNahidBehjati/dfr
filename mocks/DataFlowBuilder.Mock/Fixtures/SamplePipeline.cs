@@ -99,4 +99,36 @@ internal static class SamplePipeline
                     node.Id == SourceNodeId
                         ? SourceNodeConfig
                         : EmptyConfig));
+
+
+private static readonly IReadOnlyList<DynamicParameterDefinition>
+    DestinationVariables =
+    [
+        new DynamicParameterDefinition(
+            Id: "60000000-0000-4000-8000-000000000001",
+            Name: "minimum_age",
+            Required: true,
+            DataType: "INTEGER",
+            IsList: false,
+            DefaultValue: null),
+
+        new DynamicParameterDefinition(
+            Id: "60000000-0000-4000-8000-000000000002",
+            Name: "countries",
+            Required: false,
+            DataType: "TEXT",
+            IsList: true,
+            DefaultValue: new[] { "Germany", "France" })
+    ];
+
+internal static IReadOnlyDictionary<Guid, NodeVariablesDto>
+    NodeVariables { get; } =
+        Response.Topology.Plugins.ToDictionary(
+            node => node.Id,
+            node => new NodeVariablesDto(
+                node.Id,
+                node.Id == DestinationNodeId
+                    ? DestinationVariables
+                    : Array.Empty<DynamicParameterDefinition>()));
+
 }
