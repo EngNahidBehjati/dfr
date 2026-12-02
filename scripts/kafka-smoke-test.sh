@@ -19,7 +19,8 @@ bootstrap_server="kafka:19092"
 kafka_cli() {
     local tool="$1"
     shift
-
+    printf '%s\n\n'"${tool}" 
+    printf '%s'"$@"
     timeout 60s docker compose exec -T kafka \
         "/opt/kafka/bin/${tool}" \
         --bootstrap-server "${bootstrap_server}" \

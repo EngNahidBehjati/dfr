@@ -1,0 +1,34 @@
+using Microsoft.Extensions.Hosting;
+using NodeExecutorEngine.Mock.Configuration;
+using NodeExecutorEngine.Mock.Messaging;
+using Wolverine;
+
+namespace NodeExecutorEngine.Mock;
+
+public static class Program
+{
+    public static void Main(string[] args)
+    {
+        var builder = Host.CreateApplicationBuilder(
+            new HostApplicationBuilderSettings
+            {
+                Args = args,
+                ContentRootPath = AppContext.BaseDirectory
+            });
+
+        var kafkaSettings =
+            KafkaSettings.FromConfiguration(
+                builder.Configuration);
+
+        builder.Services.AddWolverine(
+            ExtensionDiscovery.ManualOnly,
+            options =>
+            {
+                KafkaMessaging.Configure(
+                    options,
+                    kafkaSettings);
+            });
+
+        builder.Build().Run();
+    }
+}

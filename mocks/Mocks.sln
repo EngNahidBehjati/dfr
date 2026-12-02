@@ -7,6 +7,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataFlowBuilder.Mock", "Dat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataFlowBuilder.Mock.Tests", "DataFlowBuilder.Mock.Tests\DataFlowBuilder.Mock.Tests.csproj", "{42A43ABD-67F8-4DAF-B131-3F8606A8D8F9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NodeExecutorEngine.Mock", "NodeExecutorEngine.Mock\NodeExecutorEngine.Mock.csproj", "{396CD028-F390-4A13-B215-7BC74475D421}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NodeExecutorEngine.Mock.Tests", "NodeExecutorEngine.Mock.Tests\NodeExecutorEngine.Mock.Tests.csproj", "{932CC8B3-7BAE-437A-9777-2821B643B8F1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +28,13 @@ Global
 		{42A43ABD-67F8-4DAF-B131-3F8606A8D8F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{42A43ABD-67F8-4DAF-B131-3F8606A8D8F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{42A43ABD-67F8-4DAF-B131-3F8606A8D8F9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{396CD028-F390-4A13-B215-7BC74475D421}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{396CD028-F390-4A13-B215-7BC74475D421}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{396CD028-F390-4A13-B215-7BC74475D421}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{396CD028-F390-4A13-B215-7BC74475D421}.Release|Any CPU.Build.0 = Release|Any CPU
+		{932CC8B3-7BAE-437A-9777-2821B643B8F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{932CC8B3-7BAE-437A-9777-2821B643B8F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{932CC8B3-7BAE-437A-9777-2821B643B8F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{932CC8B3-7BAE-437A-9777-2821B643B8F1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
