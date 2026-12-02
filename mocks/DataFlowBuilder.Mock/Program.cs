@@ -1,5 +1,6 @@
 using DataFlowBuilder.Mock.Endpoints;
 using DataFlowBuilder.Mock.Scenarios;
+using DataFlowBuilder.Mock.Fixtures;
 
 namespace DataFlowBuilder.Mock;
 
@@ -19,6 +20,7 @@ public sealed class Program
     public static WebApplication BuildApplication(
         WebApplicationOptions options)
     {
+        PipelineCatalog.EnsureInitialized();
         var builder = WebApplication.CreateBuilder(options);
 
         var app = builder.Build();

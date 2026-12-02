@@ -108,21 +108,25 @@ internal IReadOnlyList<DynamicParameterDefinition>? GetVariables(
             }
         }
 
-        foreach (var history in _configurations.Values)
-        {
-            var distinctVersions = history
-                .Select(configuration => configuration.Version)
-                .Distinct(StringComparer.Ordinal)
-                .Count();
+foreach (var (nodeId, history) in _configurations)
+{
+    if (!_knownNodeIds.Contains(nodeId))
+    {
+        throw new InvalidOperationException(
+            $"Configuration references unknown node {nodeId}.");
+    }
 
-            if (distinctVersions != history.Length)
-            {
-                throw new InvalidOperationException(
-                    $"Duplicate configuration version for node " +
-                    $"{history[0].PluginId}.");
-            }
-        }
+    var distinctVersions = history
+        .Select(configuration => configuration.Version)
+        .Distinct(StringComparer.Ordinal)
+        .Count();
 
+    if (distinctVersions != history.Length)
+    {
+        throw new InvalidOperationException(
+            $"Duplicate configuration version for node {nodeId}.");
+    }
+}
     	foreach (var nodeId in _variables.Keys)
 {
     if (!_knownNodeIds.Contains(nodeId))

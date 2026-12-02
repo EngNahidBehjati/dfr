@@ -18,7 +18,14 @@ private static readonly IReadOnlyDictionary<
         ChangePipeline.Create()
     }
     .ToDictionary(pipeline => pipeline.Id);
-
+internal static void EnsureInitialized()
+{
+    if (Pipelines.Count == 0)
+    {
+        throw new InvalidOperationException(
+            "Pipeline catalog must contain at least one fixture.");
+    }
+}
 
 internal static PipelineFixture? Find(Guid pipelineId)
 {
