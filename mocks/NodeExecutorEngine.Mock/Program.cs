@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using NodeExecutorEngine.Mock.Simulation;
 using Microsoft.Extensions.Hosting;
 using NodeExecutorEngine.Mock.Configuration;
 using NodeExecutorEngine.Mock.Messaging;
@@ -19,14 +21,16 @@ public static class Program
         var kafkaSettings =
             KafkaSettings.FromConfiguration(
                 builder.Configuration);
+	builder.Services.AddSingleton<ExecutorSimulator>();
 
         builder.Services.AddWolverine(
             ExtensionDiscovery.ManualOnly,
             options =>
             {
-                KafkaMessaging.Configure(
-                    options,
-                    kafkaSettings);
+        KafkaMessaging.Configure(
+    options,
+    kafkaSettings,
+    builder.Configuration); 
             });
 
         builder.Build().Run();

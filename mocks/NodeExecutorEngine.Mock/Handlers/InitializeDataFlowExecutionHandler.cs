@@ -9,9 +9,15 @@ public sealed class InitializeDataFlowExecutionHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        return CreateSuccess(command.GraphExecutionId);
+    }
+
+    internal static DataFlowExecutionInitializedReport CreateSuccess(
+        Guid graphId)
+    {
         return new DataFlowExecutionInitializedReport
         {
-            GraphExecutionId = command.GraphExecutionId,
+            GraphExecutionId = graphId,
             IsSucceeded = true,
             Error = null
         };

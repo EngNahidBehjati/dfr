@@ -29,11 +29,13 @@ internal static PipelineFixture? Find(Guid pipelineId)
 
     var scenario = FaultScenarioCatalog.Find(pipelineId);
 
-    return scenario is null
-        ? null
-        : Pipelines.GetValueOrDefault(scenario.BasePipelineId);
-}
+    var basePipelineId = scenario?.BasePipelineId
+        ?? ExecutorScenarioAliases.BasePipelineId(pipelineId);
 
+    return basePipelineId is Guid baseId
+        ? Pipelines.GetValueOrDefault(baseId)
+        : null;
+}
 
     private static PipelineFixture CreateSamplePipeline()
 {
