@@ -12,8 +12,7 @@ internal sealed class PipelineFixture
         Guid,
         IReadOnlyList<DynamicParameterDefinition>> _variables;
 
-    private readonly HashSet<Guid> _currentNodeIds;
-
+    private readonly HashSet<Guid> _knownNodeIds;
     internal Guid Id { get; }
 
     internal TopologyResponse CurrentTopology { get; }
@@ -48,11 +47,11 @@ internal sealed class PipelineFixture
 
         _variables = variables;
 
-        _currentNodeIds = CurrentTopology.Topology.Plugins
-            .Select(node => node.Id)
-            .ToHashSet();
-
-        ValidateFixture();
+	_knownNodeIds = _topologies.Values
+    		.SelectMany(response => response.Topology.Plugins)
+		.Select(node => node.Id)
+		.ToHashSet();
+	        ValidateFixture();
     }
 
     internal TopologyResponse? GetTopology(long? version)
@@ -77,18 +76,17 @@ internal sealed class PipelineFixture
                 configuration => configuration.Version == version);
     }
 
-    internal IReadOnlyList<DynamicParameterDefinition>? GetVariables(
-        Guid nodeId)
+internal IReadOnlyList<DynamicParameterDefinition>? GetVariables(
+    Guid nodeId)
+{
+    if (!_knownNodeIds.Contains(nodeId))
     {
-        if (!_currentNodeIds.Contains(nodeId))
-        {
-            return null;
-        }
-
-        return _variables.GetValueOrDefault(nodeId)
-            ?? Array.Empty<DynamicParameterDefinition>();
+        return null;
     }
 
+    return _variables.GetValueOrDefault(nodeId)
+        ?? Array.Empty<DynamicParameterDefinition>();
+}
     internal bool HasNodeConfiguration(Guid nodeId)
     {
         return _configurations.ContainsKey(nodeId);
@@ -125,14 +123,16 @@ internal sealed class PipelineFixture
             }
         }
 
-        foreach (var nodeId in _variables.Keys)
-        {
-            if (!_currentNodeIds.Contains(nodeId))
-            {
-                throw new InvalidOperationException(
-                    $"Dynamic parameters reference unknown node {nodeId}.");
-            }
-        }
+    	foreach (var nodeId in _variables.Keys)
+{
+    if (!_knownNodeIds.Contains(nodeId))
+    {
+        throw new InvalidOperationException(
+            $"Dynamic parameters reference unknown node {nodeId}.");
+    }
+}
+
+
     }
 
     private static void ValidateTopology(TopologyDto topology)
