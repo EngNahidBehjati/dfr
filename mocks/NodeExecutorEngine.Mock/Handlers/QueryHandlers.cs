@@ -1,3 +1,4 @@
+using NodeExecutorEngine.Mock.Observability;
 using NodeExecutorEngine.Mock.Contracts;
 using NodeExecutorEngine.Mock.Simulation;
 
@@ -37,9 +38,17 @@ public sealed class QueryHandlers
     private static TableQueryReportColumn Column(string name, ReportColumnType type) =>
         new() { Name = name, DisplayName = name, DataType = type };
 
-    public static async Task<IEnumerable<object>> Handle(ExecuteTableQueryCommand command, ExecutorSimulator simulator,
-        CancellationToken cancellationToken)
+    public static async Task<IEnumerable<object>> Handle(
+    ExecuteTableQueryCommand command,
+    ExecutorSimulator simulator,
+    ExecutionJournal journal,
+    CancellationToken cancellationToken)
     {
+	journal.Record(
+    "CommandReceived",
+    command.GraphExecutionId,
+    command.NodeId,
+    command);
         var rule = simulator.Rule(command.GraphExecutionId, Operation.Query, command.NodeId, command.UserId);
         if (!await ReplyDelivery.ShouldReplyAsync(rule, cancellationToken).ConfigureAwait(false)) return [];
         bool success = rule.Outcome is Outcome.Success or Outcome.Empty;
@@ -56,9 +65,17 @@ public sealed class QueryHandlers
         return ReplyDelivery.Replies(report, rule);
     }
 
-    public static async Task<IEnumerable<object>> Handle(CalculateRowCountCommand command, ExecutorSimulator simulator,
-        CancellationToken cancellationToken)
+    public static async Task<IEnumerable<object>> Handle(
+    CalculateRowCountCommand command,
+    ExecutorSimulator simulator,
+    ExecutionJournal journal,
+    CancellationToken cancellationToken)
     {
+	    journal.Record(
+    "CommandReceived",
+    command.GraphExecutionId,
+    command.NodeId,
+    command);
         var rule = simulator.Rule(command.GraphExecutionId, Operation.RowCount, command.NodeId, command.UserId);
         if (!await ReplyDelivery.ShouldReplyAsync(rule, cancellationToken).ConfigureAwait(false)) return [];
         bool success = rule.Outcome is Outcome.Success or Outcome.Empty;

@@ -1,3 +1,4 @@
+using NodeExecutorEngine.Mock.Observability;
 using Microsoft.Extensions.DependencyInjection;
 using NodeExecutorEngine.Mock.Simulation;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +23,7 @@ public static class Program
             KafkaSettings.FromConfiguration(
                 builder.Configuration);
 	builder.Services.AddSingleton<ExecutorSimulator>();
+	builder.Services.AddSingleton<ExecutionJournal>();
 
         builder.Services.AddWolverine(
             ExtensionDiscovery.ManualOnly,
@@ -33,6 +35,10 @@ public static class Program
     builder.Configuration); 
             });
 
-        builder.Build().Run();
+	using var host = builder.Build();
+
+	_ = host.Services.GetRequiredService<ExecutionJournal>();
+
+	host.Run();
     }
 }
