@@ -43,4 +43,39 @@ export AppSettings__Kafka__Security__SslCaLocation='/path/to/test-ca.pem'
 export AppSettings__Kafka__AutoProvision=false
 ```
 
-Available Security keys: `Protocol`, `SaslMechanism`, `SaslUsername`, `SaslPassword`, `SslCaLocation`, `SslCertificateLocation`, `SslKeyLocation`, `SslKeyPassword`. Protocol/mechanism names must be Confluent.Kafka enum names. `AutoProvision` defaults to true; when false, provision the topics and grant the relevant Kafka permissions out of band. Do not disable TLS certificate verification. Use a valid secure configuration as the control, then independently change the password, CA, or topic ACL. No secured broker profile or successful broker verification is claimed in this package.
+Available Security keys: `Protocol`, `SaslMechanism`, `SaslUsername`, `SaslPassword`, `SslCaLocation`, `SslCertificateLocation`, `SslKeyLocation`, `SslKeyPassword`. Protocol/mechanism names must be Confluent.Kafka enum names. `AutoProvision` defaults to true; when false, provision the topics and grant the relevant Kafka permissions out of band. Do not disable TLS certificate verification. Use a valid secure configuration as the control, then independently change the password, CA, or topic ACL. The optional secured broker profile below is supplied, but successful broker verification has not been established.
+
+## Disposable secured broker lab (added in the completion review)
+
+This is an optional isolated environment, separate from the existing root Compose file. It requires Docker Compose v2, Bash, GNU timeout and OpenSSL. Copy `scripts/executor-fault-lab/` into the repository. It uses the same Apache Kafka 4.1.2 image as the existing local setup, with distinct host ports, generated short-lived local certificates and intentionally public, test-only credentials. Do not deploy it or expose the listeners externally. The plaintext admin listener is deliberately a superuser path; the secure listener enforces authentication and ACLs.
+
+```bash
+bash scripts/executor-fault-lab/lab.sh start
+bash scripts/executor-fault-lab/lab.sh verify
+```
+
+`verify` first requires a successful secure produce/consume control, then checks broker/client error evidence for bad SASL credentials, a valid principal without topic access, an untrusted CA, consumer-group authorization, write authorization and topic creation authorization. It does not start Runner or Executor. No success is assumed from a failed exit code alone. These commands have not been executed against a broker in the authoring environment.
+
+To use this lab with the unmodified Runner, run Runner against `127.0.0.1:19092` (plaintext) and Executor against `127.0.0.1:19093` (SASL_SSL). Both must use `dfr-lab-` as TopicPrefix. The lab provisions all five Runner topics plus a probe topic. From the repository root:
+
+```bash
+export AppSettings__Kafka__Security__Protocol=SaslSsl
+export AppSettings__Kafka__Security__SaslMechanism=Plain
+export AppSettings__Kafka__Security__SaslUsername=executor
+export AppSettings__Kafka__Security__SaslPassword=lab-only-executor
+export AppSettings__Kafka__Security__SslCaLocation="$PWD/scripts/executor-fault-lab/.generated/certs/ca.pem"
+export AppSettings__Kafka__AutoProvision=false
+dotnet run --project mocks/NodeExecutorEngine.Mock/NodeExecutorEngine.Mock.csproj --no-build --no-restore -- --AppSettings:Kafka:BootstrapServer=127.0.0.1:19093 --AppSettings:Kafka:TopicPrefix=dfr-lab- --AppSettings:Kafka:ConsumerGroupId=dfr-lab-executor
+```
+
+Use the valid setup as a control before changing a password, trust CA, or principal. A Runner request on the plaintext listener can still be accepted when the secure Executor cannot authenticate or consume; that is not an HTTP authorization rejection by Runner. The security lab checks the secure Executor-to-broker boundary, not a secure Runner-to-broker connection. Avoid replaying stale records by tearing down the disposable lab between independent runs. Runner still needs its report consumer assigned before sending commands. Deliberate bad credentials may prevent startup or trigger retries; capture logs rather than expecting a specific synchronous response.
+
+```bash
+bash scripts/executor-fault-lab/lab.sh pause
+bash scripts/executor-fault-lab/lab.sh unpause
+bash scripts/executor-fault-lab/lab.sh stop
+bash scripts/executor-fault-lab/lab.sh resume
+bash scripts/executor-fault-lab/lab.sh down
+```
+
+When finished, unset the security environment variables before using the original plaintext broker. Generated credentials and private keys are ignored by Git. If certificates expire, bring the lab down, remove only `scripts/executor-fault-lab/.generated/`, and start again to regenerate them. The generated broker key is readable inside this disposable lab; never use real secrets here.

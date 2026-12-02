@@ -39,6 +39,7 @@ internal sealed class ScenarioCatalog
     internal ScenarioCatalog(IConfiguration configuration)
     {
         AddBuiltIns();
+        var configuredKeys = new HashSet<(Guid GraphId, Operation Operation, Guid? NodeId)>();
         foreach (var section in configuration.GetSection("MockExecutor:Rules").GetChildren())
         {
             var graphId = Guid.Parse(Required(section, "GraphId"));
@@ -53,7 +54,10 @@ internal sealed class ScenarioCatalog
             Validate(operation, nodeId, rule);
             if (graphId == Guid.Empty || nodeId == Guid.Empty || expectedUserId == Guid.Empty)
                 throw new InvalidOperationException("Scenario IDs cannot be empty GUIDs.");
-            _rules[(graphId, operation, nodeId)] = rule;
+            var key = (graphId, operation, nodeId);
+            if (!configuredKeys.Add(key))
+                throw new InvalidOperationException($"Duplicate configured scenario rule: {key}.");
+            _rules[key] = rule;
         }
     }
 
@@ -115,6 +119,25 @@ internal sealed class ScenarioCatalog
         Add(38, Operation.ChangeProcessor, new(Outcome.ProcessorUnavailable));
         Add(39, Operation.Dispose, new(Delivery: Delivery.DropCommand));
         Add(40, Operation.Cancel, new(Outcome.Unauthorized));
+        Add(41, Operation.Initialize, new(Outcome.Failure, Delivery.Duplicate));
+        Add(42, Operation.Execute, new(Outcome.Failure, Delivery.DropReport), NodeB);
+        Add(43, Operation.Execute, new(Outcome.Failure, Delivery.Duplicate), NodeB);
+        Add(44, Operation.Execute, new(DelayMs: 10000), NodeB);
+        Add(44, Operation.Cancel, new(Outcome.Failure, Delivery.MissingError), NodeB);
+        Add(45, Operation.Execute, new(DelayMs: 10000), NodeB);
+        Add(45, Operation.Cancel, new(Delivery: Delivery.Duplicate), NodeB);
+        Add(46, Operation.Query, new(Outcome.Failure, Delivery.MissingError));
+        Add(46, Operation.RowCount, new(Outcome.Failure, Delivery.MissingError));
+        Add(47, Operation.Query, new(Delivery: Delivery.MissingData));
+        Add(47, Operation.RowCount, new(Delivery: Delivery.MissingData));
+        Add(48, Operation.Query, new(Delivery: Delivery.WrongPortId));
+        Add(48, Operation.RowCount, new(Delivery: Delivery.WrongPortId));
+        Add(49, Operation.Retry, new(Outcome.Failure, Delivery.MissingError));
+        Add(50, Operation.Retry, new(Delivery: Delivery.MissingData));
+        Add(51, Operation.Execute, new(DelayMs: 10000), NodeB);
+        Add(51, Operation.CancelExecution, new(Delivery: Delivery.DropCommand));
+        Add(52, Operation.Execute, new(DelayMs: 10000), NodeB);
+        Add(52, Operation.CancelExecution, new(Outcome.Unauthorized));
     }
 
     private void Add(int number, Operation operation, SimulationRule rule, Guid? nodeId = null)
@@ -127,13 +150,14 @@ internal sealed class ScenarioCatalog
     {
         bool nodeOperation = operation is Operation.Execute or Operation.Cancel or Operation.Query or Operation.RowCount;
         bool query = operation is Operation.Query or Operation.RowCount;
+        bool replyWithData = query || operation == Operation.Retry;
         bool noReply = operation is Operation.Dispose or Operation.ChangeProcessor or Operation.CancelExecution;
         if (rule.DelayMs is < 0 or > 600000 ||
             (nodeId.HasValue && !nodeOperation) ||
             (rule.ExpectedUserId.HasValue && operation == Operation.CancelExecution) ||
             (rule.Delivery == Delivery.WrongNodeId && (!nodeOperation || rule.Outcome == Outcome.NotInitialized)) ||
             (rule.Delivery == Delivery.WrongPortId && !query) ||
-            (rule.Delivery == Delivery.MissingData && (!query || rule.Outcome is not (Outcome.Success or Outcome.Empty))) ||
+            (rule.Delivery == Delivery.MissingData && (!replyWithData || rule.Outcome is not (Outcome.Success or Outcome.Empty))) ||
             (rule.Outcome == Outcome.Empty && operation is not (Operation.Query or Operation.RowCount)) ||
             (rule.Outcome == Outcome.NotInitialized && operation != Operation.Execute) ||
             (rule.AllowLateCompletion && (operation != Operation.Execute || rule.DelayMs == 0 || rule.Outcome == Outcome.NotInitialized)) ||

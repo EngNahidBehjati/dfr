@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
     <ItemGroup>
+         <!-- managing messages, routing, handler, process cyrcle  -->
         <PackageReference
             Include="WolverineFx"
             Version="5.9.1" />
-
+        <!-- Implement transfort related to kafka, This uses COnfluent.Kafka to connect to broker -->
         <PackageReference
             Include="WolverineFx.Kafka"
             Version="5.9.1" />

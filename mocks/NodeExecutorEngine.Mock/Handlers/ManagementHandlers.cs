@@ -21,7 +21,7 @@ public sealed class ManagementHandlers
         var report = new RetryExecutionReport
         {
             DataFlowExecutionId = ReplyDelivery.GraphId(command.DataFlowExecutionId, rule),
-            NewDataFlowExecutionId = success ? Guid.NewGuid() : null,
+            NewDataFlowExecutionId = success && rule.Delivery != Delivery.MissingData ? Guid.NewGuid() : null,
             IsSucceeded = success,
             ErrorMessage = ReplyDelivery.Error(rule, success)?.ErrorMessage
         };

@@ -30,7 +30,13 @@ public sealed class ExecutorSimulator
     {
         var rule = _scenarios.Resolve(graphId, operation, nodeId);
         return rule.ExpectedUserId.HasValue && rule.ExpectedUserId != userId
-            ? rule with { Outcome = Outcome.Unauthorized } : rule;
+            ? rule with
+            {
+                Outcome = Outcome.Unauthorized,
+                // MissingData applies to a successful typed reply, not access denial.
+                Delivery = rule.Delivery == Delivery.MissingData ? Delivery.Normal : rule.Delivery
+            }
+            : rule;
     }
 
     internal ReportPlan? Initialize(InitializeDataFlowExecutionCommand command)

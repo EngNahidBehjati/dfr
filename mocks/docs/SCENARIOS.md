@@ -44,6 +44,18 @@ Run the mock normally once. No admin API or restart is needed to select the buil
 | 38 | ChangeProcessor, then Execute | Processor marked unavailable; subsequent execute fails |
 | 39 | Dispose | Ignored; retained graph state |
 | 40 | Cancel | Application access denied |
+| 41 | Initialize | Duplicate failure report |
+| 42 | Execute B | Failure internally, report dropped |
+| 43 | Execute B | Duplicate failure report |
+| 44 | Execute B, Cancel B | Failed cancellation without Error (fault injection) |
+| 45 | Execute B, Cancel B | Duplicate successful cancellation report |
+| 46 | Query / count | Failure without Error (fault injection) |
+| 47 | Query / count | Success without Rows / RowCount (fault injection) |
+| 48 | Query / count | Wrong PortId (fault injection) |
+| 49 | Retry | Failed reply with null ErrorMessage |
+| 50 | Retry | Successful reply without NewDataFlowExecutionId |
+| 51 | Execute B, management CancelExecution | Ignore management command, B remains active |
+| 52 | Execute B, management CancelExecution | Scripted refusal, no management reply contract |
 
 All operations not targeted by a scenario follow default behavior. Normal queries return two synthetic rows or a count of 2. Cancel without an active node is idempotent, Initialize can be repeated, a completed node may be executed again, and Dispose can be repeated. Default behavior does not enforce a real user's permissions; only explicit authorization scenarios/rules do. Initializer failures can be followed by GraphInitializationNotRequestedReport if Runner sends Execute before receiving success. Current Runner initialization handler only tracks success, so no additional failure state is guaranteed. Current Runner cancel handler records cancellation even when IsSucceeded is false. Use these cases to test the actual Runner behavior rather than assuming it is correct.
 
@@ -77,10 +89,12 @@ Use a new/isolated execution or prefix for rules that intentionally produce bad 
 |---|---|
 | Operation | Initialize, Execute, Cancel, Dispose, ChangeProcessor, Query, RowCount, Retry, CancelExecution |
 | Outcome | Success, Failure, Unauthorized, ProcessorUnavailable, InvalidConfiguration, InvalidDynamicParameters, NotInitialized (Execute only), Empty (Query/RowCount only) |
-| Delivery | Normal, DropCommand, DropReport, Duplicate, WrongGraphId, WrongNodeId (node-bearing operations), WrongPortId (query/count), MissingError (failed report), MissingData (successful query/count) |
+| Delivery | Normal, DropCommand, DropReport, Duplicate, WrongGraphId, WrongNodeId (node-bearing operations), WrongPortId (query/count), MissingError (failed report), MissingData (successful query/count/retry) |
 | DelayMs | 0–600000 milliseconds |
 | AllowLateCompletion | true/false; only for delayed Execute with a node completion |
 | ExpectedUserId | Optional required user ID for this scripted operation |
 | ErrorMessage, StackTrace | Optional custom error text |
 
 Some combinations are intentionally rejected (for example a reply fault on a fire-and-forget Dispose/ChangeProcessor/CancelExecution command). Delay on async operations schedules an in-memory local ReportPlan; query and retry delays await inside the inline handler to preserve reply correlation. DropCommand means the message reached the mock and was ignored; it does not simulate failure to reach Kafka. Dropping a reply with no delay can produce a Wolverine failure acknowledgement rather than a timeout. Set a delay above the client's timeout for timeout scenarios. A stale completion is allowed only deliberately; when the report has already been claimed before Cancel, a normal race can still produce both reports. Full fault Cartesian product is neither meaningful nor claimed.
+
+Duplicate configured rules for the same graph/operation/node now fail fast; one configured rule can still replace the corresponding built-in. Access denial takes precedence over successful-reply MissingData. Scenarios 51/52 both retain active work; no distinct unauthorized management reply is invented.
