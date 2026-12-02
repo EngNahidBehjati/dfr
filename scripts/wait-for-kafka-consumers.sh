@@ -9,7 +9,7 @@ prefix="${AppSettings__Kafka__TopicPrefix:?Load local-kafka-env.sh first}"
 executor_group="${AppSettings__Kafka__ConsumerGroupId:?Consumer group is required}"
 
 kafka_groups() {
-    timeout 10s docker compose exec -T kafka \
+    timeout 30s docker compose exec -T kafka \
         /opt/kafka/bin/kafka-consumer-groups.sh \
         --bootstrap-server kafka:19092 \
         "$@"

@@ -20,7 +20,8 @@ internal static class WebApplicationFactoryCreator
 	public static WebApplicationFactory<Program> Create(
     string? dataFlowBuilderAddress = null,
     string? amAddress = null,
-    bool skipDataFlowAuthorization = true)
+    bool skipDataFlowAuthorization = true,
+    bool useRealKafka = false)
 {
     return new WebApplicationFactory<Program>()
         .WithWebHostBuilder(builder =>
@@ -29,7 +30,7 @@ internal static class WebApplicationFactoryCreator
 
             ConfigureAccessManagement(builder, amAddress);
 
-            ConfigureServices(builder, dataFlowBuilderAddress);
+            ConfigureServices(builder, dataFlowBuilderAddress, useRealKafka);
 
             ConfigureLogging(builder);
 
@@ -70,7 +71,8 @@ internal static class WebApplicationFactoryCreator
 	
 	private static void ConfigureServices(
     IWebHostBuilder builder,
-    string? dataFlowBuilderAddress)
+    string? dataFlowBuilderAddress,
+    bool useRealKafka)
 {
     builder.ConfigureTestServices(services =>
     {
@@ -79,11 +81,14 @@ internal static class WebApplicationFactoryCreator
 
         ConfigureAuthenticatedUser(services);
 
-        services.RemoveAll<IWolverineExtension>();
-
-        services.AddSingleton<
-            IWolverineExtension,
-            TestsWolverineExtension>();
+        if (! useRealKafka)
+	{
+	    services.RemoveAll<IWolverineExtension>();
+	
+            services.AddSingleton<
+                 IWolverineExtension,
+                 TestsWolverineExtension>();
+	 }
     });
 	}
 	private static void ConfigureDataFlowBuilder(IServiceCollection services, string? dataFlowBuilderAddress)
