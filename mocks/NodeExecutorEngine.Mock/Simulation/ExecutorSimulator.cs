@@ -112,20 +112,50 @@ public sealed class ExecutorSimulator
         }
     }
 
-    internal ReportPlan? Cancel(CancelNodeCommand command)
+internal ReportPlan? Cancel(CancelNodeCommand command)
+{
+    var rule = Rule(
+        command.GraphExecutionId,
+        Operation.Cancel,
+        command.NodeId,
+        command.UserId);
+
+    if (rule.Delivery == Delivery.DropCommand)
     {
-        var rule = Rule(command.GraphExecutionId, Operation.Cancel, command.NodeId, command.UserId);
-        if (rule.Delivery == Delivery.DropCommand) return null;
-        lock (_gate)
-        {
-            bool success = rule.Outcome == Outcome.Success;
-            if (success && _graphs.TryGetValue(command.GraphExecutionId, out var graph))
-                graph.Attempts.Remove(command.NodeId);
-            return new(ReportKind.Canceled, command.GraphExecutionId, command.NodeId, success,
-                success ? null : SimulatedErrors.For(rule.Outcome, rule), rule);
-        }
+        return null;
     }
 
+    GraphExecutionError? error = rule.Outcome == Outcome.Success
+        ? null
+        : SimulatedErrors.For(rule.Outcome, rule);
+
+    lock (_gate)
+    {
+        if (error is null &&
+            _graphs.TryGetValue(command.GraphExecutionId, out var graph) &&
+            graph.Attempts.TryGetValue(command.NodeId, out var attempt))
+        {
+            if (attempt.Status == AttemptStatus.Pending)
+            {
+                graph.Attempts.Remove(command.NodeId);
+            }
+            else
+            {
+                error = new GraphExecutionError(
+                    "Node execution has already reached report publication.",
+                    string.Empty);
+            }
+        }
+
+        return new ReportPlan(
+            ReportKind.Canceled,
+            command.GraphExecutionId,
+            command.NodeId,
+            error is null,
+            error,
+            rule);
+    }
+}
     internal void Dispose(DisposeDataFlowExecutionCommand command)
     {
         var rule = Rule(command.GraphExecutionId, Operation.Dispose, userId: command.UserId);
@@ -152,20 +182,50 @@ public sealed class ExecutorSimulator
         }
     }
 
-    // Test-double policy only: the real owner/semantics of the management topic are unknown.
-    internal IReadOnlyList<ReportPlan> CancelExecution(CancelExecutionCommand command)
+internal IReadOnlyList<ReportPlan> CancelExecution(
+    CancelExecutionCommand command)
+{
+    var rule = Rule(
+        command.DataFlowExecutionId,
+        Operation.CancelExecution);
+
+    if (rule.Delivery == Delivery.DropCommand ||
+        rule.Outcome != Outcome.Success)
     {
-        var rule = Rule(command.DataFlowExecutionId, Operation.CancelExecution);
-        if (rule.Delivery == Delivery.DropCommand || rule.Outcome != Outcome.Success) return [];
-        lock (_gate)
-        {
-            if (!_graphs.TryGetValue(command.DataFlowExecutionId, out var graph)) return [];
-            var active = graph.Attempts.Where(pair => pair.Value.Status != AttemptStatus.Completed)
-                .Select(pair => pair.Key).ToArray();
-            var plans = active.Select(nodeId => new ReportPlan(
-                ReportKind.Canceled, command.DataFlowExecutionId, nodeId, true, null, new())).ToArray();
-            foreach (var nodeId in active) graph.Attempts.Remove(nodeId);
-            return plans;
-        }
+        return [];
     }
+
+    lock (_gate)
+    {
+        if (!_graphs.TryGetValue(
+                command.DataFlowExecutionId,
+                out var graph))
+        {
+            return [];
+        }
+
+        var cancellableNodeIds = graph.Attempts
+            .Where(pair => pair.Value.Status == AttemptStatus.Pending)
+            .Select(pair => pair.Key)
+            .ToArray();
+
+        var plans = cancellableNodeIds
+            .Select(nodeId => new ReportPlan(
+                ReportKind.Canceled,
+                command.DataFlowExecutionId,
+                nodeId,
+                true,
+                null,
+                new SimulationRule()))
+            .ToArray();
+
+        foreach (var nodeId in cancellableNodeIds)
+        {
+            graph.Attempts.Remove(nodeId);
+        }
+
+        return plans;
+    }
+}
+
 }

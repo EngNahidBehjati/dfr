@@ -95,6 +95,16 @@ Use a new/isolated execution or prefix for rules that intentionally produce bad 
 | ExpectedUserId | Optional required user ID for this scripted operation |
 | ErrorMessage, StackTrace | Optional custom error text |
 
-Some combinations are intentionally rejected (for example a reply fault on a fire-and-forget Dispose/ChangeProcessor/CancelExecution command). Delay on async operations schedules an in-memory local ReportPlan; query and retry delays await inside the inline handler to preserve reply correlation. DropCommand means the message reached the mock and was ignored; it does not simulate failure to reach Kafka. Dropping a reply with no delay can produce a Wolverine failure acknowledgement rather than a timeout. Set a delay above the client's timeout for timeout scenarios. A stale completion is allowed only deliberately; when the report has already been claimed before Cancel, a normal race can still produce both reports. Full fault Cartesian product is neither meaningful nor claimed.
+Some combinations are intentionally rejected (for example a reply fault on a fire-and-forget Dispose/ChangeProcessor/CancelExecution command). Delay on async operations schedules an in-memory local ReportPlan; query and retry delays await inside the inline handler to preserve reply correlation. DropCommand means the message reached the mock and was ignored; it does not simulate failure to reach Kafka. Dropping a reply with no delay can produce a Wolverine failure acknowledgement rather than a timeout. Set a delay above the client's timeout for timeout scenarios. Cancellation of an existing attempt succeeds only while it is pending.
+Once report publication has been claimed, cancellation is rejected.
+Management cancellation affects pending attempts only.
+Cancellation of a nonexistent attempt remains idempotent.
+
+A successful execution report and a failed cancellation report may
+both be observed. Deliberate late completion remains supported
+through AllowLateCompletion.
+
+Cancellation does not retract a report already submitted to
+the messaging transport. Full fault Cartesian product is neither meaningful nor claimed.
 
 Duplicate configured rules for the same graph/operation/node now fail fast; one configured rule can still replace the corresponding built-in. Access denial takes precedence over successful-reply MissingData. Scenarios 51/52 both retain active work; no distinct unauthorized management reply is invented.

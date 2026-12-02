@@ -16,5 +16,7 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
-
+    <ItemGroup>
+        <InternalsVisibleTo Include="NodeExecutorEngine.Mock.Tests" />
+    </ItemGroup>
 </Project>
