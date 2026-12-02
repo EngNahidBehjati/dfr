@@ -1,51 +1,52 @@
 using DataFlowBuilder.Mock.Endpoints;
-using DataFlowBuilder.Mock.Scenarios;
 using DataFlowBuilder.Mock.Fixtures;
+using DataFlowBuilder.Mock.Scenarios;
 
 namespace DataFlowBuilder.Mock;
 
 public sealed class Program
 {
-    public static void Main(string[] args)
-    {
-        var app = BuildApplication(
-            new WebApplicationOptions
-            {
-                Args = args
-            });
+	public static void Main(string[] args)
+	{
+		var app = BuildApplication(
+			new WebApplicationOptions
+			{
+				Args = args
+			});
 
-        app.Run();
-    }
+		app.Run();
+	}
 
-    public static WebApplication BuildApplication(
-        WebApplicationOptions options)
-    {
-        PipelineCatalog.EnsureInitialized();
-        var builder = WebApplication.CreateBuilder(options);
+	public static WebApplication BuildApplication(
+		WebApplicationOptions options)
+	{
+		PipelineCatalog.EnsureInitialized();
 
-        var app = builder.Build();
+		var builder = WebApplication.CreateBuilder(options);
 
-        BuilderFaults.Attach(
-            app.MapGet(
-                "/api/v2/pipelines/{pipelineId:guid}/topology",
-                BuilderEndpoints.GetTopology),
-            app.Configuration,
-            BuilderOperation.Topology);
+		var app = builder.Build();
 
-        BuilderFaults.Attach(
-            app.MapPost(
-                "/api/v1/state/{pipelineId:guid}/config",
-                BuilderEndpoints.GetNodeConfigurations),
-            app.Configuration,
-            BuilderOperation.Configuration);
+		BuilderFaults.Attach(
+			app.MapGet(
+				"/api/v2/pipelines/{pipelineId:guid}/topology",
+				BuilderEndpoints.GetTopology),
+			app.Configuration,
+			BuilderOperation.Topology);
 
-        BuilderFaults.Attach(
-            app.MapPost(
-                "/api/v1/pipelines/{pipelineId:guid}/simple-variables",
-                BuilderEndpoints.GetDynamicParameters),
-            app.Configuration,
-            BuilderOperation.DynamicParameters);
+		BuilderFaults.Attach(
+			app.MapPost(
+				"/api/v1/state/{pipelineId:guid}/config",
+				BuilderEndpoints.GetNodeConfigurations),
+			app.Configuration,
+			BuilderOperation.Configuration);
 
-        return app;
-    }
+		BuilderFaults.Attach(
+			app.MapPost(
+				"/api/v1/pipelines/{pipelineId:guid}/simple-variables",
+				BuilderEndpoints.GetDynamicParameters),
+			app.Configuration,
+			BuilderOperation.DynamicParameters);
+
+		return app;
+	}
 }

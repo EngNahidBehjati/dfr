@@ -1,5 +1,5 @@
 namespace NodeExecutorEngine.Mock.Contracts;
 
 public sealed record GraphExecutionError(
-    string ErrorMessage,
-    string StackTrace);
+	string ErrorMessage,
+	string StackTrace);

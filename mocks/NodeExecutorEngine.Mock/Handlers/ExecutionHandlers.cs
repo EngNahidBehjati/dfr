@@ -8,309 +8,309 @@ namespace NodeExecutorEngine.Mock.Handlers;
 internal static class ReportDelivery
 {
 
-    internal static async Task DispatchAsync(
-        ReportPlan? plan,
-        ExecutorSimulator simulator,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
-        if (plan is null)
-        {
-            return;
-        }
+	internal static async Task DispatchAsync(
+		ReportPlan? plan,
+		ExecutorSimulator simulator,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
+		if (plan is null)
+		{
+			return;
+		}
 
-        if (plan.Rule.DelayMs > 0)
-        {
-            await bus.ScheduleAsync(
-                    plan,
-                    TimeSpan.FromMilliseconds(plan.Rule.DelayMs))
-                .ConfigureAwait(false);
+		if (plan.Rule.DelayMs > 0)
+		{
+			await bus.ScheduleAsync(
+					plan,
+					TimeSpan.FromMilliseconds(plan.Rule.DelayMs))
+				.ConfigureAwait(false);
 
-            return;
-        }
+			return;
+		}
 
-        await CompleteAsync(plan, simulator, bus, journal)
-            .ConfigureAwait(false);
-    }
+		await CompleteAsync(plan, simulator, bus, journal)
+			.ConfigureAwait(false);
+	}
 
-    internal static async Task CompleteAsync(
-        ReportPlan plan,
-        ExecutorSimulator simulator,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
-        if (!simulator.TryBeginReport(plan))
-        {
-            return;
-        }
+	internal static async Task CompleteAsync(
+		ReportPlan plan,
+		ExecutorSimulator simulator,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
+		if (!simulator.TryBeginReport(plan))
+		{
+			return;
+		}
 
-        var completed = false;
+		var completed = false;
 
-        try
-        {
-            if (plan.Rule.Delivery != Delivery.DropReport)
-            {
-                await PublishAsync(plan, bus, journal)
-                    .ConfigureAwait(false);
-            }
+		try
+		{
+			if (plan.Rule.Delivery != Delivery.DropReport)
+			{
+				await PublishAsync(plan, bus, journal)
+					.ConfigureAwait(false);
+			}
 
-            completed = true;
-        }
-        finally
-        {
-            simulator.FinishReport(plan, completed);
-        }
-    }
+			completed = true;
+		}
+		finally
+		{
+			simulator.FinishReport(plan, completed);
+		}
+	}
 
-    private static async Task PublishAsync(
-        ReportPlan plan,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
+	private static async Task PublishAsync(
+		ReportPlan plan,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
 
 
-	var graphId = ReportFaults.GraphId(
-    plan.GraphId,
-    plan.Rule);
+		var graphId = ReportFaults.GraphId(
+		plan.GraphId,
+		plan.Rule);
 
-var nodeId = ReportFaults.NodeId(
-    plan.NodeId,
-    plan.Rule);
+		var nodeId = ReportFaults.NodeId(
+			plan.NodeId,
+			plan.Rule);
 
-var error = ReportFaults.Error(
-    plan.Error,
-    plan.Rule);
-        var copies =
-            plan.Rule.Delivery == Delivery.Duplicate
-                ? 2
-                : 1;
+		var error = ReportFaults.Error(
+			plan.Error,
+			plan.Rule);
+		var copies =
+			plan.Rule.Delivery == Delivery.Duplicate
+				? 2
+				: 1;
 
-        var options = new DeliveryOptions
-        {
-            PartitionKey = graphId.ToString()
-        };
+		var options = new DeliveryOptions
+		{
+			PartitionKey = graphId.ToString()
+		};
 
-        for (var i = 0; i < copies; i++)
-        {
-            switch (plan.Kind)
-            {
+		for (var i = 0; i < copies; i++)
+		{
+			switch (plan.Kind)
+			{
 
-		    case ReportKind.Initialized:
+				case ReportKind.Initialized:
 
-    await PublishObservedAsync(
-            new DataFlowExecutionInitializedReport
-            {
-                GraphExecutionId = graphId,
-                IsSucceeded = plan.IsSucceeded,
-                Error = error
-            },
-            plan,
-            bus,
-            options,
-            journal)
-        .ConfigureAwait(false);
+					await PublishObservedAsync(
+							new DataFlowExecutionInitializedReport
+							{
+								GraphExecutionId = graphId,
+								IsSucceeded = plan.IsSucceeded,
+								Error = error
+							},
+							plan,
+							bus,
+							options,
+							journal)
+						.ConfigureAwait(false);
 
-    break;
-                case ReportKind.Succeeded:
+					break;
+				case ReportKind.Succeeded:
 
-                    await PublishObservedAsync(
-                            new NodeExecutionSucceededReport
-                            {
-                                GraphExecutionId = graphId,
-                                NodeId = nodeId
-                            },
-                            plan,
-                            bus,
-                            options,
-                            journal)
-                        .ConfigureAwait(false);
+					await PublishObservedAsync(
+							new NodeExecutionSucceededReport
+							{
+								GraphExecutionId = graphId,
+								NodeId = nodeId
+							},
+							plan,
+							bus,
+							options,
+							journal)
+						.ConfigureAwait(false);
 
-                    break;
+					break;
 
-                case ReportKind.Failed:
+				case ReportKind.Failed:
 
-                    await PublishObservedAsync(
-                            new NodeExecutionFailedReport
-                            {
-                                GraphExecutionId = graphId,
-                                NodeId = nodeId,
-                                Error = error!
-                            },
-                            plan,
-                            bus,
-                            options,
-                            journal)
-                        .ConfigureAwait(false);
+					await PublishObservedAsync(
+							new NodeExecutionFailedReport
+							{
+								GraphExecutionId = graphId,
+								NodeId = nodeId,
+								Error = error!
+							},
+							plan,
+							bus,
+							options,
+							journal)
+						.ConfigureAwait(false);
 
-                    break;
+					break;
 
-                case ReportKind.Canceled:
+				case ReportKind.Canceled:
 
-                    await PublishObservedAsync(
-                            new NodeExecutionCanceledReport
-                            {
-                                GraphExecutionId = graphId,
-                                NodeId = nodeId,
-                                IsSucceeded = plan.IsSucceeded,
-                                Error = error
-                            },
-                            plan,
-                            bus,
-                            options,
-                            journal)
-                        .ConfigureAwait(false);
+					await PublishObservedAsync(
+							new NodeExecutionCanceledReport
+							{
+								GraphExecutionId = graphId,
+								NodeId = nodeId,
+								IsSucceeded = plan.IsSucceeded,
+								Error = error
+							},
+							plan,
+							bus,
+							options,
+							journal)
+						.ConfigureAwait(false);
 
-                    break;
+					break;
 
-                case ReportKind.NotInitialized:
+				case ReportKind.NotInitialized:
 
-                    await PublishObservedAsync(
-                            new GraphInitializationNotRequestedReport
-                            {
-                                GraphExecutionId = graphId
-                            },
-                            plan,
-                            bus,
-                            options,
-                            journal)
-                        .ConfigureAwait(false);
+					await PublishObservedAsync(
+							new GraphInitializationNotRequestedReport
+							{
+								GraphExecutionId = graphId
+							},
+							plan,
+							bus,
+							options,
+							journal)
+						.ConfigureAwait(false);
 
-                    break;
+					break;
 
-                default:
+				default:
 
-                    throw new InvalidOperationException(
-                        $"Unsupported report kind: {plan.Kind}.");
-            }
-        }
-    }
+					throw new InvalidOperationException(
+						$"Unsupported report kind: {plan.Kind}.");
+			}
+		}
+	}
 
-    private static async Task PublishObservedAsync<T>(
-        T report,
-        ReportPlan plan,
-        IMessageBus bus,
-        DeliveryOptions options,
-        ExecutionJournal journal)
-        where T : class
-    {
-        Guid? nodeId = plan.NodeId == Guid.Empty
-            ? null
-            : plan.NodeId;
+	private static async Task PublishObservedAsync<T>(
+		T report,
+		ReportPlan plan,
+		IMessageBus bus,
+		DeliveryOptions options,
+		ExecutionJournal journal)
+		where T : class
+	{
+		Guid? nodeId = plan.NodeId == Guid.Empty
+			? null
+			: plan.NodeId;
 
-        journal.Record(
-            "ReportPublishRequested",
-            plan.GraphId,
-            nodeId,
-            report);
+		journal.Record(
+			"ReportPublishRequested",
+			plan.GraphId,
+			nodeId,
+			report);
 
-        await bus.PublishAsync(report, options)
-            .ConfigureAwait(false);
+		await bus.PublishAsync(report, options)
+			.ConfigureAwait(false);
 
-        journal.Record(
-            "ReportPublishReturned",
-            plan.GraphId,
-            nodeId,
-            report);
-    }
+		journal.Record(
+			"ReportPublishReturned",
+			plan.GraphId,
+			nodeId,
+			report);
+	}
 }
 
 public sealed class ExecutionHandlers
 {
-    public static Task Handle(
-        InitializeDataFlowExecutionCommand command,
-        ExecutorSimulator simulator,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
-        journal.Record(
-            "CommandReceived",
-            command.GraphExecutionId,
-            null,
-            command);
+	public static Task Handle(
+		InitializeDataFlowExecutionCommand command,
+		ExecutorSimulator simulator,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
+		journal.Record(
+			"CommandReceived",
+			command.GraphExecutionId,
+			null,
+			command);
 
-        return ReportDelivery.DispatchAsync(
-            simulator.Initialize(command),
-            simulator,
-            bus,
-            journal);
-    }
+		return ReportDelivery.DispatchAsync(
+			simulator.Initialize(command),
+			simulator,
+			bus,
+			journal);
+	}
 
-    public static Task Handle(
-        ExecuteNodeCommand command,
-        ExecutorSimulator simulator,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
-        journal.Record(
-            "CommandReceived",
-            command.GraphExecutionId,
-            command.NodeId,
-            command);
+	public static Task Handle(
+		ExecuteNodeCommand command,
+		ExecutorSimulator simulator,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
+		journal.Record(
+			"CommandReceived",
+			command.GraphExecutionId,
+			command.NodeId,
+			command);
 
-        return ReportDelivery.DispatchAsync(
-            simulator.Execute(command),
-            simulator,
-            bus,
-            journal);
-    }
+		return ReportDelivery.DispatchAsync(
+			simulator.Execute(command),
+			simulator,
+			bus,
+			journal);
+	}
 
-    public static Task Handle(
-        CancelNodeCommand command,
-        ExecutorSimulator simulator,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
-        journal.Record(
-            "CommandReceived",
-            command.GraphExecutionId,
-            command.NodeId,
-            command);
+	public static Task Handle(
+		CancelNodeCommand command,
+		ExecutorSimulator simulator,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
+		journal.Record(
+			"CommandReceived",
+			command.GraphExecutionId,
+			command.NodeId,
+			command);
 
-        return ReportDelivery.DispatchAsync(
-            simulator.Cancel(command),
-            simulator,
-            bus,
-            journal);
-    }
+		return ReportDelivery.DispatchAsync(
+			simulator.Cancel(command),
+			simulator,
+			bus,
+			journal);
+	}
 
-    public static void Handle(
-        DisposeDataFlowExecutionCommand command,
-        ExecutorSimulator simulator,
-        ExecutionJournal journal)
-    {
-        journal.Record(
-            "CommandReceived",
-            command.GraphExecutionId,
-            null,
-            command);
+	public static void Handle(
+		DisposeDataFlowExecutionCommand command,
+		ExecutorSimulator simulator,
+		ExecutionJournal journal)
+	{
+		journal.Record(
+			"CommandReceived",
+			command.GraphExecutionId,
+			null,
+			command);
 
-        simulator.Dispose(command);
-    }
+		simulator.Dispose(command);
+	}
 
-    public static void Handle(
-        ChangeDataFlowProcessorCommand command,
-        ExecutorSimulator simulator,
-        ExecutionJournal journal)
-    {
-        journal.Record(
-            "CommandReceived",
-            command.GraphExecutionId,
-            null,
-            command);
+	public static void Handle(
+		ChangeDataFlowProcessorCommand command,
+		ExecutorSimulator simulator,
+		ExecutionJournal journal)
+	{
+		journal.Record(
+			"CommandReceived",
+			command.GraphExecutionId,
+			null,
+			command);
 
-        simulator.ChangeProcessor(command);
-    }
+		simulator.ChangeProcessor(command);
+	}
 
-    public static Task Handle(
-        ReportPlan plan,
-        ExecutorSimulator simulator,
-        IMessageBus bus,
-        ExecutionJournal journal)
-    {
-        return ReportDelivery.CompleteAsync(
-            plan,
-            simulator,
-            bus,
-            journal);
-    }
+	public static Task Handle(
+		ReportPlan plan,
+		ExecutorSimulator simulator,
+		IMessageBus bus,
+		ExecutionJournal journal)
+	{
+		return ReportDelivery.CompleteAsync(
+			plan,
+			simulator,
+			bus,
+			journal);
+	}
 }

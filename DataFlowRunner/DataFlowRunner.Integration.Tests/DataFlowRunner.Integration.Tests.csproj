@@ -9,10 +9,6 @@
         <IsTestProject>true</IsTestProject>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference
-             Include="../DataFlowRunner/DataFlowRunner.csproj" />
-
-        <ProjectReference
-             Include="../../mocks/DataFlowBuilder.Mock/DataFlowBuilder.Mock.csproj" />
+        <ProjectReference Include="../DataFlowRunner/DataFlowRunner.csproj" />
     </ItemGroup>
 </Project>

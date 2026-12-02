@@ -10,36 +10,36 @@ namespace NodeExecutorEngine.Mock;
 
 public static class Program
 {
-    public static void Main(string[] args)
-    {
-        var builder = Host.CreateApplicationBuilder(
-            new HostApplicationBuilderSettings
-            {
-                Args = args,
-                ContentRootPath = AppContext.BaseDirectory
-            });
+	public static void Main(string[] args)
+	{
+		var builder = Host.CreateApplicationBuilder(
+			new HostApplicationBuilderSettings
+			{
+				Args = args,
+				ContentRootPath = AppContext.BaseDirectory
+			});
 
-        var kafkaSettings =
-            KafkaSettings.FromConfiguration(
-                builder.Configuration);
-	builder.Services.AddSingleton<ExecutorSimulator>();
-	builder.Services.AddSingleton<ExecutionJournal>();
+		var kafkaSettings =
+			KafkaSettings.FromConfiguration(
+				builder.Configuration);
+		builder.Services.AddSingleton<ExecutorSimulator>();
+		builder.Services.AddSingleton<ExecutionJournal>();
 
-        builder.Services.AddWolverine(
-            ExtensionDiscovery.ManualOnly,
-            options =>
-            {
-        KafkaMessaging.Configure(
-    options,
-    kafkaSettings,
-    builder.Configuration); 
-            });
+		builder.Services.AddWolverine(
+			ExtensionDiscovery.ManualOnly,
+			options =>
+			{
+				KafkaMessaging.Configure(
+			options,
+			kafkaSettings,
+			builder.Configuration);
+			});
 
-	using var host = builder.Build();
+		using var host = builder.Build();
 
-_ = host.Services.GetRequiredService<ExecutorSimulator>();
+		_ = host.Services.GetRequiredService<ExecutorSimulator>();
 
-_ = host.Services.GetRequiredService<ExecutionJournal>();
-	host.Run();
-    }
+		_ = host.Services.GetRequiredService<ExecutionJournal>();
+		host.Run();
+	}
 }
