@@ -47,14 +47,17 @@ public static async Task<IEnumerable<object>> Handle(
         Operation.Retry,
         userId: command.UserId);
 
-    if (!await ReplyDelivery.ShouldReplyAsync(
-            rule,
-            cancellationToken)
-        .ConfigureAwait(false))
-    {
-        return [];
-    }
-
+if (!await ReplyDelivery.ShouldReplyAsync(
+        rule,
+        journal,
+        command.DataFlowExecutionId,
+        null,
+        command,
+        cancellationToken)
+    .ConfigureAwait(false))
+{
+    return [];
+}
     var report = ReplySimulation.Create(
         command,
         rule);

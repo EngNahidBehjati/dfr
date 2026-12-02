@@ -31,6 +31,7 @@ public sealed record SimulationRule(
 
 internal sealed class ScenarioCatalog
 {
+    private const int TimeoutScenarioDelayMs = 10_000;
     private static readonly Guid NodeA = Guid.Parse("a1000000-0000-4000-8000-000000000012");
     private static readonly Guid NodeB = Guid.Parse("a1000000-0000-4000-8000-000000000014");
     private readonly Dictionary<(Guid GraphId, Operation Operation, Guid? NodeId), SimulationRule> _rules = new();
@@ -104,12 +105,28 @@ internal sealed class ScenarioCatalog
         Add(27, Operation.RowCount, new(Outcome.Failure));
         Add(28, Operation.Query, new(Outcome.Unauthorized));
         Add(28, Operation.RowCount, new(Outcome.Unauthorized));
-        Add(29, Operation.Query, new(Delivery: Delivery.DropReport, DelayMs: 360000));
-        Add(29, Operation.RowCount, new(Delivery: Delivery.DropReport, DelayMs: 360000));
-        Add(30, Operation.Retry, new(Outcome.Failure));
+        Add(
+    29,
+    Operation.Query,
+    new(
+        Delivery: Delivery.DropReport,
+        DelayMs: TimeoutScenarioDelayMs));
+
+Add(
+    29,
+    Operation.RowCount,
+    new(
+        Delivery: Delivery.DropReport,
+        DelayMs: TimeoutScenarioDelayMs));
+	Add(30, Operation.Retry, new(Outcome.Failure));
         Add(31, Operation.Retry, new(Outcome.Unauthorized));
-        Add(32, Operation.Retry, new(Delivery: Delivery.DropReport, DelayMs: 150000));
-        Add(33, Operation.Query, new(DelayMs: 5000));
+        Add(
+    32,
+    Operation.Retry,
+    new(
+        Delivery: Delivery.DropReport,
+        DelayMs: TimeoutScenarioDelayMs));
+	Add(33, Operation.Query, new(DelayMs: 5000));
         Add(33, Operation.RowCount, new(DelayMs: 5000));
         Add(34, Operation.Retry, new(DelayMs: 5000));
         Add(35, Operation.Execute, new(Outcome.Failure, Delivery.MissingError), NodeB);

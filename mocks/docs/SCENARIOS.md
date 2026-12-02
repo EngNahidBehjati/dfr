@@ -32,10 +32,10 @@ Run the mock normally once. No admin API or restart is needed to select the buil
 | 26 | Table query / count | Empty rows / zero count |
 | 27 | Table query / count | Failure with GraphExecutionError |
 | 28 | Table query / count | Application access denied |
-| 29 | Table query / count | 360 s hold with no typed reply; baseline timeout 300 s |
+| 29 | Table query / count | 10 s hold with no typed reply; requires a shorter client timeout |
 | 30 | Retry | Unsuccessful report |
 | 31 | Retry | Application access denied |
-| 32 | Retry | 150 s hold with no typed reply; baseline timeout 120 s |
+| 32 | Retry | 10 s hold with no typed reply; requires a shorter client timeout |
 | 33 | Table query / count | Delayed success (5 s) |
 | 34 | Retry | Delayed success (5 s) |
 | 35 | Execute B | Deliberately malformed failure report missing Error |
@@ -108,3 +108,28 @@ Cancellation does not retract a report already submitted to
 the messaging transport. Full fault Cartesian product is neither meaningful nor claimed.
 
 Duplicate configured rules for the same graph/operation/node now fail fast; one configured rule can still replace the corresponding built-in. Access denial takes precedence over successful-reply MissingData. Scenarios 51/52 both retain active work; no distinct unauthorized management reply is invented.
+
+## Timeout Test Configuration
+
+Timeout scenarios must run in an isolated test environment.
+
+Configure Runner with:
+
+- TableQueryInvokeTimeoutInSeconds: 3
+- RetryExecutionInvokeTimeoutInSeconds: 3
+
+Scenarios 29 and 32 suppress the reply after a 10-second delay.
+
+Scenarios 33 and 34 prepare a reply after a 5-second delay.
+They can be used to observe both successful delayed responses
+and responses arriving after the client's timeout.
+
+These scenarios intentionally occupy the inline handler
+for a bounded period.
+
+They do not model the internal scheduling algorithm of the
+real NodeExecutorEngine.
+
+With the default Runner timeouts, scenarios 29 and 32 do not
+guarantee a client-side timeout. Wolverine may produce a
+failure acknowledgement when the handler returns no reply.

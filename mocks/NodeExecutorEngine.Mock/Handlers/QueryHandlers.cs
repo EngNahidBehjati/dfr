@@ -24,14 +24,17 @@ public sealed class QueryHandlers
             command.NodeId,
             command.UserId);
 
-        if (!await ReplyDelivery.ShouldReplyAsync(
-                rule,
-                cancellationToken)
-            .ConfigureAwait(false))
-        {
-            return [];
-        }
-
+if (!await ReplyDelivery.ShouldReplyAsync(
+        rule,
+        journal,
+        command.GraphExecutionId,
+        command.NodeId,
+        command,
+        cancellationToken)
+    .ConfigureAwait(false))
+{
+    return [];
+}
         var report = ReplySimulation.Create(
             command,
             rule);
@@ -62,14 +65,17 @@ public sealed class QueryHandlers
             command.NodeId,
             command.UserId);
 
-        if (!await ReplyDelivery.ShouldReplyAsync(
-                rule,
-                cancellationToken)
-            .ConfigureAwait(false))
-        {
-            return [];
-        }
-
+if (!await ReplyDelivery.ShouldReplyAsync(
+        rule,
+        journal,
+        command.GraphExecutionId,
+        command.NodeId,
+        command,
+        cancellationToken)
+    .ConfigureAwait(false))
+{
+    return [];
+}
         var report = ReplySimulation.Create(
             command,
             rule);
