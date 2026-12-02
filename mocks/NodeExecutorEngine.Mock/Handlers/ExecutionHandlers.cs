@@ -101,23 +101,23 @@ internal static class ReportDelivery
         {
             switch (plan.Kind)
             {
-                case ReportKind.Initialized:
 
-                    await PublishObservedAsync(
-                            InitializeDataFlowExecutionHandler
-                                .CreateSuccess(graphId) with
-                            {
-                                IsSucceeded = plan.IsSucceeded,
-                                Error = error
-                            },
-                            plan,
-                            bus,
-                            options,
-                            journal)
-                        .ConfigureAwait(false);
+		    case ReportKind.Initialized:
 
-                    break;
+    await PublishObservedAsync(
+            new DataFlowExecutionInitializedReport
+            {
+                GraphExecutionId = graphId,
+                IsSucceeded = plan.IsSucceeded,
+                Error = error
+            },
+            plan,
+            bus,
+            options,
+            journal)
+        .ConfigureAwait(false);
 
+    break;
                 case ReportKind.Succeeded:
 
                     await PublishObservedAsync(
