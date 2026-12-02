@@ -39,6 +39,8 @@ The sample graph contains two connected nodes.
 |------|----|---------|
 | Source | `20000000-0000-4000-8000-000000000001` | 10 |
 | Destination | `20000000-0000-4000-8000-000000000002` | 20 |
+| Change | a4000000-0000-4000-8000-000000000001 | 1, 2 |
+
 
 The destination node defines two dynamic parameters:
 
@@ -46,6 +48,8 @@ The destination node defines two dynamic parameters:
 |------|------|----------|------|---------|
 | minimum_age | INTEGER | Yes | No | null |
 | countries | TEXT | No | Yes | Germany, France |
+
+
 
 ## Example request
 
@@ -76,4 +80,42 @@ loopback port and exercise the real Runner Refit interfaces.
 - Error responses follow mock-specific policies.
 - Plugin configurations are sample payloads, not executable
   plugin implementations.
-- The mock does not implement the complete real Builder API.
+- The mock does not implement the complete real Builder API
+
+### Fault simulation
+
+Fault simulation is disabled by default.
+
+The following configuration keys control simulated failures:
+
+- `MockBuilder:Faults:Topology`
+- `MockBuilder:Faults:TopologyWithoutVersion`
+- `MockBuilder:Faults:Configuration`
+- `MockBuilder:Faults:DynamicParameters`
+- `MockBuilder:Faults:PipelineId`
+- `MockBuilder:Faults:DelayMs`
+
+Supported fault modes:
+
+- None
+- BadRequest
+- Unauthorized
+- Forbidden
+- NotFound
+- InternalServerError
+- ServiceUnavailable
+- Delay
+- InvalidJson
+- MissingFields
+- EmptyBody
+- NullBody
+- InvalidContentType
+- ConnectionAbort
+
+Faults are configured at application startup.
+
+When PipelineId is omitted, the configured fault applies
+to all matching requests.
+
+This service simulates external Builder behavior for local
+development and testing. It is not a production replacement..

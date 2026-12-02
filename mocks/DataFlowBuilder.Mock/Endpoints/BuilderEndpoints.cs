@@ -9,35 +9,44 @@ internal static class BuilderEndpoints
         Guid pipelineId,
         long? version)
     {
-        if (pipelineId != SamplePipeline.Id)
+        var pipeline = PipelineCatalog.Find(pipelineId);
+
+        if (pipeline is null)
         {
-            return Results.NotFound();
+            return Results.NotFound(new
+            {
+                message = $"Pipeline {pipelineId} was not found."
+            });
         }
 
-        if (version.HasValue &&
-            version.Value != SamplePipeline.Version)
+        var topology = pipeline.GetTopology(version);
+
+        if (topology is null)
         {
-            return Results.NotFound();
+            return Results.NotFound(new
+            {
+                message = $"Topology version {version} was not found."
+            });
         }
 
-        return Results.Ok(SamplePipeline.Response);
+        return Results.Ok(topology);
     }
 
     internal static IResult GetNodeConfigurations(
         Guid pipelineId,
         NodeConfigsRequest request)
     {
-        if (pipelineId != SamplePipeline.Id)
+        var pipeline = PipelineCatalog.Find(pipelineId);
+
+        if (pipeline is null)
         {
             return Results.NotFound(new
             {
-                message = "Pipeline not found."
+                message = $"Pipeline {pipelineId} was not found."
             });
         }
 
-        var requestedConfigs = request.ConfigVersionList;
-
-        if (requestedConfigs is null)
+        if (request.ConfigVersionList is null)
         {
             return Results.BadRequest(new
             {
@@ -45,15 +54,14 @@ internal static class BuilderEndpoints
             });
         }
 
-        var configurations =
-            new List<NodeConfigResponse>(requestedConfigs.Count);
-
         var requestedNodeIds = new HashSet<Guid>();
 
-        foreach (var requestedNode in requestedConfigs)
+        var configurations = new List<NodeConfigResponse>();
+
+        foreach (var requestedConfig in request.ConfigVersionList)
         {
-            if (requestedNode is null ||
-                requestedNode.PluginId == Guid.Empty)
+            if (requestedConfig is null ||
+                requestedConfig.PluginId == Guid.Empty)
             {
                 return Results.BadRequest(new
                 {
@@ -61,7 +69,7 @@ internal static class BuilderEndpoints
                 });
             }
 
-            if (!requestedNodeIds.Add(requestedNode.PluginId))
+            if (!requestedNodeIds.Add(requestedConfig.PluginId))
             {
                 return Results.BadRequest(new
                 {
@@ -69,26 +77,23 @@ internal static class BuilderEndpoints
                 });
             }
 
-            if (!SamplePipeline.NodeConfigs.TryGetValue(
-                    requestedNode.PluginId,
-                    out var configuration))
-            {
-                return Results.NotFound(new
-                {
-                    message = "Node not found."
-                });
-            }
+            var configuration = pipeline.GetConfiguration(
+            requestedConfig.PluginId,
+            requestedConfig.Version);
 
-            if (requestedNode.Version is not null &&
-                requestedNode.Version != configuration.Version)
+            if (configuration is null)
             {
                 return Results.NotFound(new
                 {
-                    message = "Node configuration version not found."
+                    message = pipeline.HasNodeConfiguration(
+                        requestedConfig.PluginId)
+                            ? "Node configuration version not found."
+                            : "Node not found."
                 });
             }
 
             configurations.Add(configuration);
+
         }
 
         return Results.Ok(
@@ -99,17 +104,17 @@ internal static class BuilderEndpoints
         Guid pipelineId,
         DynamicParametersRequest request)
     {
-        if (pipelineId != SamplePipeline.Id)
+        var pipeline = PipelineCatalog.Find(pipelineId);
+
+        if (pipeline is null)
         {
             return Results.NotFound(new
             {
-                message = "Pipeline not found."
+                message = $"Pipeline {pipelineId} was not found."
             });
         }
 
-        var requestedNodes = request.PluginIdList;
-
-        if (requestedNodes is null)
+        if (request.PluginIdList is null)
         {
             return Results.BadRequest(new
             {
@@ -119,10 +124,9 @@ internal static class BuilderEndpoints
 
         var requestedNodeIds = new HashSet<Guid>();
 
-        var variables =
-            new List<NodeVariablesDto>(requestedNodes.Count);
+        var nodeVariables = new List<NodeVariablesDto>();
 
-        foreach (var nodeId in requestedNodes)
+        foreach (var nodeId in request.PluginIdList)
         {
             if (nodeId == Guid.Empty)
             {
@@ -140,9 +144,9 @@ internal static class BuilderEndpoints
                 });
             }
 
-            if (!SamplePipeline.NodeVariables.TryGetValue(
-                    nodeId,
-                    out var nodeVariables))
+            var variables = pipeline.GetVariables(nodeId);
+
+            if (variables is null)
             {
                 return Results.NotFound(new
                 {
@@ -150,13 +154,14 @@ internal static class BuilderEndpoints
                 });
             }
 
-            if (nodeVariables.VariablesList.Count > 0)
+            if (variables.Count > 0)
             {
-                variables.Add(nodeVariables);
+                nodeVariables.Add(
+                    new NodeVariablesDto(nodeId, variables));
             }
         }
 
         return Results.Ok(
-            new DynamicParametersResponse(variables));
+            new DynamicParametersResponse(nodeVariables));
     }
 }

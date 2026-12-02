@@ -1,4 +1,5 @@
 using DataFlowBuilder.Mock.Endpoints;
+using DataFlowBuilder.Mock.Scenarios;
 
 namespace DataFlowBuilder.Mock;
 
@@ -22,17 +23,26 @@ public sealed class Program
 
         var app = builder.Build();
 
-        app.MapGet(
-            "/api/v2/pipelines/{pipelineId:guid}/topology",
-            BuilderEndpoints.GetTopology);
+        BuilderFaults.Attach(
+            app.MapGet(
+                "/api/v2/pipelines/{pipelineId:guid}/topology",
+                BuilderEndpoints.GetTopology),
+            app.Configuration,
+            BuilderOperation.Topology);
 
-        app.MapPost(
-            "/api/v1/state/{pipelineId:guid}/config",
-            BuilderEndpoints.GetNodeConfigurations);
+        BuilderFaults.Attach(
+            app.MapPost(
+                "/api/v1/state/{pipelineId:guid}/config",
+                BuilderEndpoints.GetNodeConfigurations),
+            app.Configuration,
+            BuilderOperation.Configuration);
 
-        app.MapPost(
-            "/api/v1/pipelines/{pipelineId:guid}/simple-variables",
-            BuilderEndpoints.GetDynamicParameters);
+        BuilderFaults.Attach(
+            app.MapPost(
+                "/api/v1/pipelines/{pipelineId:guid}/simple-variables",
+                BuilderEndpoints.GetDynamicParameters),
+            app.Configuration,
+            BuilderOperation.DynamicParameters);
 
         return app;
     }
