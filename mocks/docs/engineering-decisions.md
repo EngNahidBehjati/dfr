@@ -57,6 +57,23 @@ The interview specification asks for a successful build, replacement services fo
 - New security lab: syntax/config structure checked locally; no actual broker probe, Runner run, .NET compilation or end-to-end execution was performed by the reviewer.
 - Deferred: true external-service contract verification, real AM token/permission scenarios, raw malformed Kafka envelope injection, broker redelivery and network partition verification, all combinations of runtime faults, live parameter changes, invalid topology fixtures and publication of Builder change events. These are not claimed complete. The original Runner remains plaintext for the broker lab; secure Runner authentication would require additional client configuration.
 
+## External Service Simulation Boundary
+
+Simulate observable behavior, not undocumented internal
+implementation.
+
+The mock services reproduce the known Runner-facing contracts
+and provide controlled responses for testing.
+
+Unknown business rules, internal execution algorithms,
+deduplication policies and recovery mechanisms must not be
+implemented unless supported by evidence or explicitly needed
+for a documented test scenario.
+
+Simulator-specific policies must not be presented as verified
+behavior of the real external services.
+
+
 ## Task 2 release gate and Task 3 handoff
 
 1. Apply the reviewed files without overwriting local fixes (`SamplePipeline.NodeVariables` maps `pair.Value.VariablesList`). Build both solutions and run the existing regression suites.

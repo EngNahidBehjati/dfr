@@ -36,21 +36,34 @@ public static async Task<IEnumerable<object>> Handle(
     ExecutionJournal journal,
     CancellationToken cancellationToken)
 {
-	journal.Record(
-    "CommandReceived",
-    command.DataFlowExecutionId,
-    null,
-    command);
-        var rule = simulator.Rule(command.DataFlowExecutionId, Operation.Retry, userId: command.UserId);
-        if (!await ReplyDelivery.ShouldReplyAsync(rule, cancellationToken).ConfigureAwait(false)) return [];
-        bool success = rule.Outcome == Outcome.Success;
-        var report = new RetryExecutionReport
-        {
-            DataFlowExecutionId = ReplyDelivery.GraphId(command.DataFlowExecutionId, rule),
-            NewDataFlowExecutionId = success && rule.Delivery != Delivery.MissingData ? Guid.NewGuid() : null,
-            IsSucceeded = success,
-            ErrorMessage = ReplyDelivery.Error(rule, success)?.ErrorMessage
-        };
-        return ReplyDelivery.Replies(report, rule);
+    journal.Record(
+        "CommandReceived",
+        command.DataFlowExecutionId,
+        null,
+        command);
+
+    var rule = simulator.Rule(
+        command.DataFlowExecutionId,
+        Operation.Retry,
+        userId: command.UserId);
+
+    if (!await ReplyDelivery.ShouldReplyAsync(
+            rule,
+            cancellationToken)
+        .ConfigureAwait(false))
+    {
+        return [];
     }
+
+    var report = ReplySimulation.Create(
+        command,
+        rule);
+
+    return ReplyDelivery.PrepareReplies(
+        report,
+        rule,
+        journal,
+        command.DataFlowExecutionId,
+        null);
+}
 }

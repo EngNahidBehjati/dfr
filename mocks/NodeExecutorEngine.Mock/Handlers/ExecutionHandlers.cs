@@ -7,11 +7,6 @@ namespace NodeExecutorEngine.Mock.Handlers;
 
 internal static class ReportDelivery
 {
-    internal static readonly Guid WrongGraph =
-        Guid.Parse("ffffffff-ffff-4fff-8fff-fffffffffff1");
-
-    internal static readonly Guid WrongNode =
-        Guid.Parse("ffffffff-ffff-4fff-8fff-fffffffffff2");
 
     internal static async Task DispatchAsync(
         ReportPlan? plan,
@@ -72,21 +67,19 @@ internal static class ReportDelivery
         IMessageBus bus,
         ExecutionJournal journal)
     {
-        var graphId =
-            plan.Rule.Delivery == Delivery.WrongGraphId
-                ? WrongGraph
-                : plan.GraphId;
 
-        var nodeId =
-            plan.Rule.Delivery == Delivery.WrongNodeId
-                ? WrongNode
-                : plan.NodeId;
 
-        var error =
-            plan.Rule.Delivery == Delivery.MissingError
-                ? null
-                : plan.Error;
+	var graphId = ReportFaults.GraphId(
+    plan.GraphId,
+    plan.Rule);
 
+var nodeId = ReportFaults.NodeId(
+    plan.NodeId,
+    plan.Rule);
+
+var error = ReportFaults.Error(
+    plan.Error,
+    plan.Rule);
         var copies =
             plan.Rule.Delivery == Delivery.Duplicate
                 ? 2
