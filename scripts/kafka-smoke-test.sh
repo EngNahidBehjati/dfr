@@ -19,14 +19,16 @@ bootstrap_server="kafka:19092"
 kafka_cli() {
     local tool="$1"
     shift
-    printf '%s\n\n'"${tool}" 
-    printf '%s'"$@"
+
+    printf 'Kafka CLI: %s' "$tool" >&2
+    printf ' %q' "$@" >&2
+    printf '\n' >&2
+
     timeout 60s docker compose exec -T kafka \
         "/opt/kafka/bin/${tool}" \
         --bootstrap-server "${bootstrap_server}" \
         "$@"
 }
-
 cleanup() {
     if ! kafka_cli kafka-topics.sh \
         --delete \

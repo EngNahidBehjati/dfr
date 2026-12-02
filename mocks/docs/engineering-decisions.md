@@ -73,6 +73,17 @@ for a documented test scenario.
 Simulator-specific policies must not be presented as verified
 behavior of the real external services.
 
+## Simulator lifecycle
+
+The executor simulator is an ephemeral, single-instance test service.
+
+Independent test runs use fresh Runner and Executor processes,
+isolated Kafka topic prefixes and consumer groups, and a new journal.
+
+Graph state is removed when a simulated Dispose operation succeeds.
+No automatic expiration or production-grade state recovery is implemented.
+
+Process cleanup is the responsibility of the test environment.
 
 ## Task 2 release gate and Task 3 handoff
 
