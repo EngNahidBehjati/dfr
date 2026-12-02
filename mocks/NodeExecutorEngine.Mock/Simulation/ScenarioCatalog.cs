@@ -1,3 +1,4 @@
+using Dfr.MockData;
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 
@@ -32,14 +33,19 @@ public sealed record SimulationRule(
 internal sealed class ScenarioCatalog
 {
     private const int TimeoutScenarioDelayMs = 10_000;
-    private static readonly Guid NodeA = Guid.Parse("a1000000-0000-4000-8000-000000000012");
-    private static readonly Guid NodeB = Guid.Parse("a1000000-0000-4000-8000-000000000014");
+    private static readonly Guid NodeA =
+    ScenarioIds.ComplexPipelineNodeAId;
+
+private static readonly Guid NodeB =
+    ScenarioIds.ComplexPipelineNodeBId;
     private readonly Dictionary<(Guid GraphId, Operation Operation, Guid? NodeId), SimulationRule> _rules = new();
     private static readonly SimulationRule Default = new();
 
     internal ScenarioCatalog(IConfiguration configuration)
     {
         AddBuiltIns();
+
+ValidateBuiltInScenarioCoverage();
         var configuredKeys = new HashSet<(Guid GraphId, Operation Operation, Guid? NodeId)>();
         foreach (var section in configuration.GetSection("MockExecutor:Rules").GetChildren())
         {
@@ -61,6 +67,35 @@ internal sealed class ScenarioCatalog
             _rules[key] = rule;
         }
     }
+
+private void ValidateBuiltInScenarioCoverage()
+{
+    var expected = ScenarioIds
+        .GetExecutorScenarioIds()
+        .ToHashSet();
+
+    var actual = _rules.Keys
+        .Select(key => key.GraphId)
+        .ToHashSet();
+
+    if (expected.SetEquals(actual))
+    {
+        return;
+    }
+
+    var missing = expected
+        .Except(actual)
+        .OrderBy(id => id);
+
+    var unexpected = actual
+        .Except(expected)
+        .OrderBy(id => id);
+
+    throw new InvalidOperationException(
+        "Executor scenario catalog is inconsistent. " +
+        $"Missing: {string.Join(", ", missing)}. " +
+        $"Unexpected: {string.Join(", ", unexpected)}.");
+}
 
     internal SimulationRule Resolve(Guid graphId, Operation operation, Guid? nodeId = null)
     {
@@ -157,12 +192,20 @@ Add(
         Add(52, Operation.CancelExecution, new(Outcome.Unauthorized));
     }
 
-    private void Add(int number, Operation operation, SimulationRule rule, Guid? nodeId = null)
-    {
-        Validate(operation, nodeId, rule);
-        _rules.Add((Guid.Parse(FormattableString.Invariant($"a6000000-0000-4000-8000-{number:D12}")), operation, nodeId), rule);
-    }
+private void Add(
+    int number,
+    Operation operation,
+    SimulationRule rule,
+    Guid? nodeId = null)
+{
+    Validate(operation, nodeId, rule);
 
+    var graphId = ScenarioIds.ExecutorScenarioId(number);
+
+    _rules.Add(
+        (graphId, operation, nodeId),
+        rule);
+}
     private static void Validate(Operation operation, Guid? nodeId, SimulationRule rule)
     {
         bool nodeOperation = operation is Operation.Execute or Operation.Cancel or Operation.Query or Operation.RowCount;

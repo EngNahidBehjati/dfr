@@ -37,8 +37,9 @@ public static class Program
 
 	using var host = builder.Build();
 
-	_ = host.Services.GetRequiredService<ExecutionJournal>();
+_ = host.Services.GetRequiredService<ExecutorSimulator>();
 
+_ = host.Services.GetRequiredService<ExecutionJournal>();
 	host.Run();
     }
 }

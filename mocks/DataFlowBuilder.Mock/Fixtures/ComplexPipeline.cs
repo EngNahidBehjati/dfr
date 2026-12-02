@@ -1,3 +1,4 @@
+using Dfr.MockData;
 using System.Globalization;
 using System.Text.Json;
 using DataFlowBuilder.Mock.Contracts;
@@ -6,12 +7,17 @@ namespace DataFlowBuilder.Mock.Fixtures;
 
 internal static class ComplexPipeline
 {
-    internal static readonly Guid PipelineId = Id(1);
+	internal static readonly Guid PipelineId =
+    ScenarioIds.ComplexPipelineId;
+
+internal static readonly Guid NodeAId =
+    ScenarioIds.ComplexPipelineNodeAId;
+
+internal static readonly Guid NodeBId =
+    ScenarioIds.ComplexPipelineNodeBId;
 
     internal static readonly Guid RootNodeId = Id(11);
-    internal static readonly Guid NodeAId = Id(12);
     internal static readonly Guid ChildNodeId = Id(13);
-    internal static readonly Guid NodeBId = Id(14);
     internal static readonly Guid JoinNodeId = Id(15);
     internal static readonly Guid DestinationNodeId = Id(16);
 
@@ -163,13 +169,10 @@ internal static class ComplexPipeline
             }));
     }
 
-    private static Guid Id(int number)
-    {
-        return Guid.Parse(
-            FormattableString.Invariant(
-                $"a1000000-0000-4000-8000-{number:D12}"));
-    }
-
+private static Guid Id(int number)
+{
+    return ScenarioIds.ComplexId(number);
+}
     private static PortDto In(int number)
     {
         return new PortDto(Id(number), "In");
