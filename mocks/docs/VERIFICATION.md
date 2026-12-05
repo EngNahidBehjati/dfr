@@ -177,7 +177,21 @@ Before submitting, record the exact Git commit that contains the smoke-test chan
 | EnvironmentVerificationTests | PASS |
 | RunComplexGraphTests | PASS |
 | Complex graph final state | All ten nodes succeeded |
-| Final regression verification | PASS |
+
+
+### Final Task 3 verification
+
+- Date: 2026-12-05
+- Verification script: scripts/verify-task3.sh
+- Overall result: PASS
+- Complex graph: 10 nodes, 10 dependencies
+- Execution checkpoints: 11
+- Complex graph repeated executions: PASS (3/3)
+- Final invocation: 1 passed, 0 failed
+- Final invocation duration: 1.0224 minutes
+- Result directory: artifacts/task3-verification/run-g9iEbR
+- Transport: Real Kafka through Wolverine
+- Task 4: Outside the current delivery scope
 
 ### Scope
 
