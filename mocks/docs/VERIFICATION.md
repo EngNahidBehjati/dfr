@@ -165,3 +165,46 @@ The recorded successful run demonstrates that the actual Runner application can 
 The result does not establish compatibility with every operation or fault alias, real authentication, exhaustive failure handling, external Runner HTTP hosting, production durability or exactly-once delivery. Comprehensive Task 3 testing and Task 4 migration remain open.
 
 Before submitting, record the exact Git commit that contains the smoke-test changes, retain the final regression evidence, and ensure the reproduction instructions match the delivered checkout. Do not commit proprietary packages, credentials or sensitive execution journals.
+
+
+
+## Task 3 — Complex graph E2E verification
+
+### Locally reported results
+
+| Test | Result |
+| --- | --- |
+| EnvironmentVerificationTests | PASS |
+| RunComplexGraphTests | PASS |
+| Complex graph final state | All ten nodes succeeded |
+| Final regression verification | PASS |
+
+### Scope
+
+The E2E test exercises the public Runner API, standalone
+Builder and Executor mocks, and real Kafka communication.
+
+The scenario verifies eleven execution checkpoints,
+all ten graph dependencies, message payloads, execution
+identifiers and final node states.
+
+### Known limitations
+
+- Real Access Management authentication is not exercised.
+- The Executor simulates execution outcomes, not real ETL operations.
+- Exactly-once delivery is not guaranteed by the test.
+- Kafka rebalance and recovery scenarios are not exhaustively verified.
+- Additional failure-path scenarios are deferred.
+- gRPC migration is outside the current delivery scope.
+
+### Reproduction
+
+    bash scripts/verify-task3.sh
+
+TRX results and revision information are written to:
+
+    artifacts/task3-verification/
+
+Service logs and execution journals are preserved under:
+
+    /tmp/dfr-e2e/

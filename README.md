@@ -5,15 +5,73 @@
 DataFlowRunner retrieves versioned pipeline topologies, node configurations and dynamic parameter definitions from DataFlowBuilder. It builds an execution graph, dispatches eligible nodes to NodeExecutorEngine, processes execution reports and updates node states. The mock services in this repository make the known Builder and Executor interfaces available without requiring access to their original implementations.
 
 ## Delivery status
-
 | Interview task | Status |
 | --- | --- |
-| 1 — Restore and build the existing solution | Completed; latest reported Runner build succeeded with zero warnings and errors. |
-| 2 — Mock DataFlowBuilder and NodeExecutorEngine | Implemented; the primary five-node execution path passed using real HTTP and Kafka. Additional fault-path verification remains open. |
-| 3 — End-to-end testing | Initial real-transport execution smoke test passed; comprehensive assertions and failure-path tests remain to be completed. |
-| 4 — Migrate Kafka communication to gRPC | Pending. |
+| 1 — Restore and build the existing solution | Completed |
+| 2 — Mock DataFlowBuilder and NodeExecutorEngine | Completed |
+| 3 — End-to-end testing | Implemented; complex graph E2E passed locally |
+| 4 — Migrate Kafka communication to gRPC | Out of scope for this delivery |
 
 See [Verification](mocks/docs/VERIFICATION.md) for the recorded evidence, reproduction instructions and outstanding checks. Implementation of a scenario does not imply that it has been exercised end to end.
+
+
+## Task 3 — End-to-end architecture decisions
+
+| Decision | Rationale |
+| --- | --- |
+| Use standalone service processes | Verify actual service boundaries and runtime configuration. |
+| Use a deterministic ten-node fixture | Exercise independent roots, fan-out, joins and dependent execution. |
+| Use JsonElement for opaque JSON | Preserve payload structure without introducing unnecessary typed models and maintenance overhead. |
+| Avoid a generic GraphBuilder | One explicit graph fixture satisfies the current requirement. Introduce an abstraction only when meaningful reuse is demonstrated. |
+| Use controlled report completion | Verify intermediate execution states without relying on arbitrary timing. |
+| Claim held reports atomically | Prevent competing completion requests from claiming the same pending attempt. |
+| Reuse the execution journal | Observe real interactions without adding another storage mechanism. |
+| Preserve duplicate observed commands | Avoid hiding delivery or scheduling defects. |
+| Use independent test expectations | Prevent the test oracle from inheriting fixture implementation errors. |
+| Use bounded polling | Avoid arbitrary sleeps and indefinite waits. |
+| Verify Kafka consumer assignments | Reduce startup-related message loss. |
+| Keep business scenarios transport-independent | Preserve the scenario during future gRPC migration. |
+| Isolate each test environment | Prevent contamination by previous executions. |
+| Clean up only owned resources | Avoid disrupting unrelated services or Kafka resources. |
+| Preserve diagnostic artifacts | Support reproducibility and failure investigation. |
+| Avoid an unnecessary AM mock | The current Runner uses a hardcoded identity and does not invoke AM in this execution path. |
+| Keep E2E separate from normal regression suites | Avoid making routine unit testing dependent on external infrastructure. |
+| Defer additional negative scenarios | The current delivery requires a complex graph E2E, not exhaustive system verification. |
+| Defer gRPC migration | Task 4 belongs to a subsequent delivery. |
+
+
+## Task 3 — End-to-end verification
+
+Run the complete delivery verification from the repository root:
+
+    bash scripts/verify-task3.sh
+
+The verification script builds the services, runs the existing
+regression suites, starts Kafka and executes the E2E tests.
+
+The primary E2E test is:
+
+    RunComplexGraphTests
+        .Run_ShouldExecuteComplexGraph_InDependencyOrder
+
+The test uses standalone service processes, real HTTP requests
+and real Kafka communication through Wolverine.
+
+### Complex graph
+
+```mermaid
+flowchart LR
+    A --> C
+    B --> D
+    C --> E
+    C --> F
+    E --> G
+    F --> G
+    G --> H
+    D --> H
+    H --> I
+    H --> J
+
 
 ## Architecture
 
@@ -48,7 +106,8 @@ The mocks are independent .NET applications in a separate solution. They reprodu
 │   ├── DataFlowRunner.sln
 │   ├── DataFlowRunner/
 │   ├── DataFlowRunner.Tests/
-│   └── DataFlowRunner.Integration.Tests/
+│   ├── DataFlowRunner.Integration.Tests/
+|   └── DataFlowRunner.EndToEnd.Tests/
 ├── mocks/
 │   ├── Mocks.sln
 │   ├── DataFlowBuilder.Mock/
@@ -186,6 +245,31 @@ flowchart TD
 The suffixes above correspond to the final digits of the fixture node GUIDs. A and B have no dependency on each other. Join depends on A, Child and B; a correct execution must not dispatch Join before all three prerequisites succeed.
 
 The following sequence illustrates the successful flow observed in the smoke run. It is not a requirement that independent branches finish in this exact order.
+
+
+
+
+| Verification | Description |
+|---|---|
+| Graph execution | Ten nodes and ten dependency edges |
+| Root scheduling | Independent execution of A and B |
+| Fan-out | C schedules E and F; H schedules I and J |
+| Join | G and H wait for all required predecessors |
+| Message contracts | Validate identifiers, configurations and parameters |
+| Execution states | Verify eleven controlled checkpoints |
+| Final result | All ten nodes must succeed |
+| Isolation | Fresh processes, topic prefixes and journals |
+| Cleanup | Stop owned processes and remove owned Kafka resources |
+
+---
+
+## ۳. تکمیل Engineering Decisions
+
+فایل:
+
+```text
+mocks/docs/engineering-decisions.md
+
 
 ```mermaid
 sequenceDiagram
