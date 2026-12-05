@@ -23,8 +23,12 @@ public static class Program
 			KafkaSettings.FromConfiguration(
 				builder.Configuration);
 		builder.Services.AddSingleton<ExecutorSimulator>();
-		builder.Services.AddSingleton<ExecutionJournal>();
+bool journalEnabled = bool.Parse(
+    builder.Configuration[
+        "MockExecutor:EnableExecutionJournal"] ?? "false");
 
+builder.Services.AddSingleton(
+    new ExecutionJournal(journalEnabled));
 		builder.Services.AddWolverine(
 			ExtensionDiscovery.ManualOnly,
 			options =>
