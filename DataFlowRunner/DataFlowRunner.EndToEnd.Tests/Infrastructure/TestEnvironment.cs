@@ -13,6 +13,8 @@ private bool _kafkaResourcesMayExist;
     private bool _disposed;
 
     public TestSettings Settings { get; }
+    public IReadOnlyCollection<string> OwnedConsumerGroups =>
+    _ownedConsumerGroups.ToArray();
 
 private TestEnvironment(TestSettings settings)
 {
