@@ -3,16 +3,24 @@ namespace DataFlowRunner.EndToEnd.Tests.Infrastructure;
 internal sealed class TestEnvironment : IAsyncDisposable
 {
     private readonly List<ManagedProcess> _processes = new();
+    private readonly HashSet<string> _ownedConsumerGroups =
+    new(StringComparer.Ordinal);
+
+private FileStream? _lease;
+
+private bool _kafkaResourcesMayExist;
 
     private bool _disposed;
 
     public TestSettings Settings { get; }
 
-    private TestEnvironment(TestSettings settings)
-    {
-        Settings = settings;
-    }
+private TestEnvironment(TestSettings settings)
+{
+    Settings = settings;
 
+    _ownedConsumerGroups.Add(
+        settings.ExecutorConsumerGroupId);
+}
     public static async Task<TestEnvironment> LaunchAsync(
         TestSettings settings,
         Guid executionId,
@@ -24,6 +32,10 @@ internal sealed class TestEnvironment : IAsyncDisposable
 
         try
         {
+		cancellationToken.ThrowIfCancellationRequested();
+
+environment._lease =
+    EnvironmentLease.Acquire(settings);
             Directory.CreateDirectory(
                 settings.ArtifactDirectory);
 
@@ -37,6 +49,7 @@ internal sealed class TestEnvironment : IAsyncDisposable
                     settings.GetBuilderEnvironment());
 
             cancellationToken.ThrowIfCancellationRequested();
+	    environment._kafkaResourcesMayExist = true;
 
             environment.StartService(
                 name: "executor",
@@ -112,17 +125,30 @@ return environment;
         }
     }
 
-    public async ValueTask DisposeAsync()
+
+internal void RegisterOwnedConsumerGroup(
+    string consumerGroupId)
+{
+    ArgumentException.ThrowIfNullOrWhiteSpace(
+        consumerGroupId);
+
+    _ownedConsumerGroups.Add(consumerGroupId);
+}
+
+
+public async ValueTask DisposeAsync()
+{
+    if (_disposed)
     {
-        if (_disposed)
-        {
-            return;
-        }
+        return;
+    }
 
-        _disposed = true;
+    _disposed = true;
 
-        var errors = new List<Exception>();
+    var errors = new List<Exception>();
 
+    try
+    {
         for (int i = _processes.Count - 1; i >= 0; i--)
         {
             try
@@ -137,12 +163,33 @@ return environment;
 
         _processes.Clear();
 
-        if (errors.Count > 0)
+        if (_kafkaResourcesMayExist &&
+            errors.Count == 0)
         {
-            throw new AggregateException(
-                $"Environment cleanup failed. " +
-                $"Artifacts: {Settings.ArtifactDirectory}",
-                errors);
+            try
+            {
+                await KafkaCleanup.DeleteAsync(
+                    Settings,
+                    _ownedConsumerGroups);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
         }
     }
+    finally
+    {
+        _lease?.Dispose();
+    }
+
+    if (errors.Count > 0)
+    {
+        throw new AggregateException(
+            $"Environment cleanup failed. " +
+            $"Artifacts: {Settings.ArtifactDirectory}",
+            errors);
+    }
+}
+
 }

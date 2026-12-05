@@ -18,11 +18,12 @@ internal static class KafkaReadiness
     }
 
     public static async Task<Observation> ObserveAsync(
-        IAdminClient admin,
-        TestSettings settings,
-        CancellationToken cancellationToken)
+    IAdminClient admin,
+    TestEnvironment environment,
+    CancellationToken cancellationToken)
     {
-        try
+        TestSettings settings = environment.Settings;
+	try
         {
             var groups = await admin
                 .ListConsumerGroupsAsync(
@@ -32,18 +33,21 @@ internal static class KafkaReadiness
                     })
                 .WaitAsync(cancellationToken);
 
-            string[] relevantGroups = groups.Valid
-                .Where(group =>
-                    group.GroupId ==
-                        settings.ExecutorConsumerGroupId ||
+string[] relevantGroups = groups.Valid
+    .Where(group =>
+        group.GroupId ==
+            settings.ExecutorConsumerGroupId ||
 
-                    group.GroupId.StartsWith(
-                        "dataflow-report-consumer-",
-                        StringComparison.Ordinal))
-                .Select(group => group.GroupId)
-                .Distinct()
-                .ToArray();
+        group.GroupId.StartsWith(
+            "dataflow-report-consumer-",
+            StringComparison.Ordinal) ||
 
+        group.GroupId.StartsWith(
+            "dataflow-changes-consumer-",
+            StringComparison.Ordinal))
+    .Select(group => group.GroupId)
+    .Distinct()
+    .ToArray();
             if (relevantGroups.Length == 0)
             {
                 return new Observation(
@@ -72,23 +76,50 @@ internal static class KafkaReadiness
                 settings.KafkaTopicPrefix +
                 "dataflow-report";
 
-            bool executorReady = consumers.Any(group =>
-                group.GroupId ==
-                    settings.ExecutorConsumerGroupId &&
-                HasAssignment(group, commandTopic));
+        string changesTopic =
+    settings.KafkaTopicPrefix +
+    "pipeline-changes";
 
-            bool runnerReady = consumers.Any(group =>
-                group.GroupId.StartsWith(
-                    "dataflow-report-consumer-",
-                    StringComparison.Ordinal) &&
-                HasAssignment(group, reportTopic));
+bool executorReady = consumers.Any(group =>
+    group.GroupId ==
+        settings.ExecutorConsumerGroupId &&
+    HasAssignment(group, commandTopic));
 
-            return new Observation(
-                executorReady,
-                runnerReady,
-                $"Observed groups: " +
-                $"{string.Join(", ", relevantGroups)}");
-        }
+var reportGroups = consumers
+    .Where(group =>
+        group.GroupId.StartsWith(
+            "dataflow-report-consumer-",
+            StringComparison.Ordinal) &&
+        HasAssignment(group, reportTopic))
+    .ToArray();
+
+var changesGroups = consumers
+    .Where(group =>
+        group.GroupId.StartsWith(
+            "dataflow-changes-consumer-",
+            StringComparison.Ordinal) &&
+        HasAssignment(group, changesTopic))
+    .ToArray();
+
+foreach (var group in reportGroups.Concat(changesGroups))
+{
+    environment.RegisterOwnedConsumerGroup(
+        group.GroupId);
+}
+
+bool runnerReady =
+    reportGroups.Length == 1 &&
+    changesGroups.Length == 1;
+
+return new Observation(
+    executorReady,
+    runnerReady,
+    $"Executor ready: {executorReady}; " +
+    $"Report groups: {reportGroups.Length}; " +
+    $"Changes groups: {changesGroups.Length}; " +
+    $"Observed groups: {string.Join(", ", relevantGroups)}");
+	
+	}
         catch (KafkaException exception)
             when (!exception.Error.IsFatal)
         {

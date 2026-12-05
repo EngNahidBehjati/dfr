@@ -89,7 +89,7 @@ internal static class EnvironmentReadiness
                 {
                     kafka = await KafkaReadiness.ObserveAsync(
                         admin,
-                        settings,
+                        environment,
                         token);
                 }
 
