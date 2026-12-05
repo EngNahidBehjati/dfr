@@ -25,7 +25,12 @@ public sealed class Program
 		var builder = WebApplication.CreateBuilder(options);
 
 		var app = builder.Build();
-
+		app.MapGet(
+    "/actuator/health",
+    () => Results.Ok(new
+    {
+        status = "UP"
+    }));
 		BuilderFaults.Attach(
 			app.MapGet(
 				"/api/v2/pipelines/{pipelineId:guid}/topology",

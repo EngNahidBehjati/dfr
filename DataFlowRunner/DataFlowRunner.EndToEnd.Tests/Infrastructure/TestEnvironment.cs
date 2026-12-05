@@ -56,10 +56,15 @@ internal sealed class TestEnvironment : IAsyncDisposable
 
             environment.EnsureProcessesRunning();
 
-            cancellationToken.ThrowIfCancellationRequested();
+await EnvironmentReadiness.WaitAsync(
+    environment,
+    cancellationToken);
 
-            return environment;
-        }
+cancellationToken.ThrowIfCancellationRequested();
+
+return environment;
+	
+	}
         catch (Exception startupException)
         {
             try
