@@ -1,77 +1,87 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
 namespace NodeExecutorEngine.Mock.Observability;
 
-public sealed class ExecutionJournal
+public sealed class ExecutionJournal : IDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions =
-        new(JsonSerializerDefaults.Web);
+	private static readonly JsonSerializerOptions JsonOptions =
+		new(JsonSerializerDefaults.Web);
 
-    private readonly object _gate = new();
+	private readonly object _gate = new();
 
-    private readonly Dictionary<Guid, List<ExecutionEvent>>
-        _eventsByExecution = new();
+	private readonly StreamWriter? _writer;
 
-    private readonly bool _enabled;
+	private long _sequence;
 
-    private long _sequence;
+	public ExecutionJournal(IConfiguration configuration)
+	{
+		ArgumentNullException.ThrowIfNull(configuration);
 
-    public ExecutionJournal(bool enabled = true)
-    {
-        _enabled = enabled;
-    }
+		var path = configuration["MockExecutor:JournalPath"];
 
-    public void Record(
-        Guid executionId,
-        Guid? nodeId,
-        ExecutionEventType type,
-        object? payload = null)
-    {
-        if (!_enabled)
-        {
-            return;
-        }
+		if (string.IsNullOrWhiteSpace(path))
+		{
+			return;
+		}
 
-        JsonElement? serializedPayload = payload is null
-            ? null
-            : JsonSerializer.SerializeToElement(
-                payload,
-                JsonOptions);
+		var fullPath = Path.GetFullPath(path);
 
-        lock (_gate)
-        {
-            if (!_eventsByExecution.TryGetValue(
-                    executionId,
-                    out var events))
-            {
-                events = new List<ExecutionEvent>();
+		Directory.CreateDirectory(
+			Path.GetDirectoryName(fullPath)!);
 
-                _eventsByExecution.Add(
-                    executionId,
-                    events);
-            }
+		var stream = new FileStream(
+			fullPath,
+			FileMode.CreateNew,
+			FileAccess.Write,
+			FileShare.Read);
 
-            var executionEvent = new ExecutionEvent(
-                Sequence: ++_sequence,
-                ExecutionId: executionId,
-                NodeId: nodeId,
-                Type: type,
-                Payload: serializedPayload);
+		_writer = new StreamWriter(stream)
+		{
+			AutoFlush = true
+		};
+	}
 
-            events.Add(executionEvent);
-        }
-    }
+	internal void Record(
+		string eventType,
+		Guid graphExecutionId,
+		Guid? nodeId,
+		object message)
+	{
+		if (_writer is null)
+		{
+			return;
+		}
 
-    public IReadOnlyList<ExecutionEvent> GetEvents(
-        Guid executionId)
-    {
-        lock (_gate)
-        {
-            return _eventsByExecution.TryGetValue(
-                executionId,
-                out var events)
-                ? events.ToArray()
-                : Array.Empty<ExecutionEvent>();
-        }
-    }
+		lock (_gate)
+		{
+			var sequence = _sequence + 1;
+
+			var entry = new
+			{
+				Sequence = sequence,
+				EventType = eventType,
+				GraphExecutionId = graphExecutionId,
+				NodeId = nodeId,
+				MessageType = message.GetType().Name,
+				Payload = message
+			};
+
+			var json = JsonSerializer.Serialize(
+				entry,
+				JsonOptions);
+
+			_writer.WriteLine(json);
+
+			_sequence = sequence;
+		}
+	}
+
+	public void Dispose()
+	{
+		lock (_gate)
+		{
+			_writer?.Dispose();
+		}
+	}
 }
