@@ -9,6 +9,14 @@ internal sealed class TestSettings
     public string RunId { get; } =
         Guid.NewGuid().ToString("N");
 
+    public string BinariesDirectory =>
+    Path.Combine(
+        RepositoryRoot,
+        "artifacts",
+        "e2e",
+        "binaries");
+    public TimeSpan ProcessShutdownTimeout { get; } =
+    TimeSpan.FromSeconds(15);
     public Uri RunnerBaseAddress { get; } =
         new("http://127.0.0.1:5090/");
 
