@@ -82,9 +82,43 @@ public sealed class ExecutorSimulator
 		}
 	}
 
+	internal ReportPlan? TryClaimHeldReport(
+    Guid graphId,
+    Guid nodeId)
+{
+    lock (_gate)
+    {
+        if (!_graphs.TryGetValue(graphId, out var graph))
+        {
+            return null;
+        }
+
+        if (!graph.Attempts.TryGetValue(
+                nodeId,
+                out var attempt))
+        {
+            return null;
+        }
+
+        if (attempt.Status != AttemptStatus.Pending ||
+            attempt.Plan.Rule.Delivery != Delivery.Hold)
+        {
+            return null;
+        }
+
+        attempt.Status = AttemptStatus.Publishing;
+
+        return attempt.Plan;
+    }
+}
+
 	internal bool TryBeginReport(ReportPlan plan)
 	{
 		if (plan.AttemptId == Guid.Empty) return true;
+if (plan.Rule.Delivery == Delivery.Hold)
+{
+    return false;
+}
 		lock (_gate)
 		{
 			if (_graphs.TryGetValue(plan.GraphId, out var graph) &&

@@ -8,59 +8,103 @@ namespace NodeExecutorEngine.Mock.Handlers;
 internal static class ReportDelivery
 {
 
-	internal static async Task DispatchAsync(
-		ReportPlan? plan,
-		ExecutorSimulator simulator,
-		IMessageBus bus,
-		ExecutionJournal journal)
-	{
-		if (plan is null)
-		{
-			return;
-		}
+internal static async Task DispatchAsync(
+    ReportPlan? plan,
+    ExecutorSimulator simulator,
+    IMessageBus bus,
+    ExecutionJournal journal)
+{
+    if (plan is null)
+    {
+        return;
+    }
 
-		if (plan.Rule.DelayMs > 0)
-		{
-			await bus.ScheduleAsync(
-					plan,
-					TimeSpan.FromMilliseconds(plan.Rule.DelayMs))
-				.ConfigureAwait(false);
+    if (plan.Rule.Delivery == Delivery.Hold &&
+        plan.AttemptId != Guid.Empty)
+    {
+        journal.Record(
+            "ReportHeld",
+            plan.GraphId,
+            plan.NodeId,
+            plan);
 
-			return;
-		}
+        return;
+    }
 
-		await CompleteAsync(plan, simulator, bus, journal)
-			.ConfigureAwait(false);
-	}
+    if (plan.Rule.DelayMs > 0)
+    {
+        await bus.ScheduleAsync(
+                plan,
+                TimeSpan.FromMilliseconds(plan.Rule.DelayMs))
+            .ConfigureAwait(false);
 
-	internal static async Task CompleteAsync(
-		ReportPlan plan,
-		ExecutorSimulator simulator,
-		IMessageBus bus,
-		ExecutionJournal journal)
-	{
-		if (!simulator.TryBeginReport(plan))
-		{
-			return;
-		}
+        return;
+    }
 
-		var completed = false;
+    await CompleteAsync(
+            plan,
+            simulator,
+            bus,
+            journal)
+        .ConfigureAwait(false);
+}
 
-		try
-		{
-			if (plan.Rule.Delivery != Delivery.DropReport)
-			{
-				await PublishAsync(plan, bus, journal)
-					.ConfigureAwait(false);
-			}
+internal static async Task CompleteAsync(
+    ReportPlan plan,
+    ExecutorSimulator simulator,
+    IMessageBus bus,
+    ExecutionJournal journal)
+{
+    if (!simulator.TryBeginReport(plan))
+    {
+        return;
+    }
 
-			completed = true;
-		}
-		finally
-		{
-			simulator.FinishReport(plan, completed);
-		}
-	}
+    await CompleteClaimedAsync(
+            plan,
+            simulator,
+            bus,
+            journal)
+        .ConfigureAwait(false);
+}
+
+private static async Task CompleteClaimedAsync(
+    ReportPlan plan,
+    ExecutorSimulator simulator,
+    IMessageBus bus,
+    ExecutionJournal journal,
+    bool released = false)
+{
+    bool completed = false;
+
+    try
+    {
+        if (released)
+        {
+            journal.Record(
+                "ReportReleased",
+                plan.GraphId,
+                plan.NodeId,
+                plan);
+        }
+
+        if (plan.Rule.Delivery != Delivery.DropReport)
+        {
+            await PublishAsync(
+                    plan,
+                    bus,
+                    journal)
+                .ConfigureAwait(false);
+        }
+
+        completed = true;
+    }
+    finally
+    {
+        simulator.FinishReport(plan, completed);
+    }
+}
+
 
 	private static async Task PublishAsync(
 		ReportPlan plan,
@@ -184,6 +228,32 @@ internal static class ReportDelivery
 			}
 		}
 	}
+
+internal static async Task<bool> ReleaseHeldAsync(
+    Guid graphId,
+    Guid nodeId,
+    ExecutorSimulator simulator,
+    IMessageBus bus,
+    ExecutionJournal journal)
+{
+    ReportPlan? plan =
+        simulator.TryClaimHeldReport(graphId, nodeId);
+
+    if (plan is null)
+    {
+        return false;
+    }
+
+    await CompleteClaimedAsync(
+            plan,
+            simulator,
+            bus,
+            journal,
+            released: true)
+        .ConfigureAwait(false);
+
+    return true;
+}
 
 	private static async Task PublishObservedAsync<T>(
 		T report,

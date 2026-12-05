@@ -18,7 +18,7 @@ public enum Outcome
 
 public enum Delivery
 {
-	Normal, DropCommand, DropReport, Duplicate, WrongGraphId, WrongNodeId, WrongPortId, MissingError, MissingData
+	Normal, DropCommand, DropReport, Duplicate, WrongGraphId, WrongNodeId, WrongPortId, MissingError, MissingData, Hold
 }
 
 public sealed record SimulationRule(
@@ -212,6 +212,16 @@ internal sealed class ScenarioCatalog
 		bool query = operation is Operation.Query or Operation.RowCount;
 		bool replyWithData = query || operation == Operation.Retry;
 		bool noReply = operation is Operation.Dispose or Operation.ChangeProcessor or Operation.CancelExecution;
+		if (rule.Delivery == Delivery.Hold &&
+    (operation != Operation.Execute ||
+     rule.DelayMs != 0 ||
+     rule.AllowLateCompletion ||
+     rule.Outcome == Outcome.NotInitialized))
+{
+    throw new InvalidOperationException(
+        "Hold is only supported for node execution reports " +
+        "without delay or late completion.");
+}
 		if (rule.DelayMs is < 0 or > 600000 ||
 			(nodeId.HasValue && !nodeOperation) ||
 			(rule.ExpectedUserId.HasValue && operation == Operation.CancelExecution) ||
