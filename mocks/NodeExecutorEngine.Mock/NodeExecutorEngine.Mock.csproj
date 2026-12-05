@@ -18,10 +18,13 @@
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="NodeExecutorEngine.Mock.Tests" />
-</ItemGroup>
-<ItemGroup>
-    <Compile
-        Include="../SharedTestData/ScenarioIds.cs"
-        Link="SharedTestData/ScenarioIds.cs" />
-</ItemGroup>
+    </ItemGroup>
+    <ItemGroup>
+        <Compile
+            Include="../SharedTestData/ScenarioIds.cs"
+            Link="SharedTestData/ScenarioIds.cs" />
+    </ItemGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
 </Project>
