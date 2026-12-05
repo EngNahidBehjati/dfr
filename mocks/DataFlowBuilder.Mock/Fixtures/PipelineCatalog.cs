@@ -15,7 +15,8 @@ internal static class PipelineCatalog
 		ComplexPipeline.Create(),
 		ParameterPipeline.Create(),
 		CreateSingleNodePipeline(),
-		ChangePipeline.Create()
+		ChangePipeline.Create(),
+		EndToEndPipeline.Create()
 		}
 		.ToDictionary(pipeline => pipeline.Id);
 	internal static void EnsureInitialized()
